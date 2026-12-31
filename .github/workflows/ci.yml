@@ -7,13 +7,23 @@ on:
 permissions:
   contents: read
 jobs:
-  mac:
+  test:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - run: ./mac/Tests/run.sh
+  app:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - run: BUILD_ONLY=1 ./mac/build.sh
       - run: ditto -c -k --keepParent mac/build/CollageArranger.app CollageArranger.zip
       - uses: actions/upload-artifact@v4
         with: { name: CollageArranger-unsigned, path: CollageArranger.zip, retention-days: 7 }
+      - run: ./mac/screenshots.sh screenshots
+        continue-on-error: true
+        timeout-minutes: 5
+      - uses: actions/upload-artifact@v4
+        with: { name: screenshots, path: screenshots, retention-days: 7 }

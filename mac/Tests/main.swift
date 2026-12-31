@@ -80,7 +80,7 @@ for o in 1...8 {
     c.settings.margin = 0
     (c.settings.width, c.settings.height) = (Double(photo.width) / 2, Double(photo.height) / 2)
     let truth = PhotoReader.scaled(data, side: 400)!, pdf = try Renderer.pdf(c, title: "t"), fromPDF = raster(pdf), im = try Renderer.image(c, page: 0, dpi: 100)
-    for (u, v) in [(0.1, 0.1), (0.9, 0.1), (0.1, 0.9), (0.9, 0.9), (0.3, 0.5), (0.7, 0.5)] {
+    for (u, v) in [(0.1, 0.1), (0.9, 0.1), (0.1, 0.9), (0.9, 0.9), (0.3, 0.4), (0.7, 0.6)] {
         check(like(color(truth, u, v), color(fromPDF, u, v)), "PDF, orientation \(o) at \(u),\(v): \(color(fromPDF, u, v)) for \(color(truth, u, v))")
         check(like(color(truth, u, v), color(im, u, v)), "image, orientation \(o) at \(u),\(v)")
     }

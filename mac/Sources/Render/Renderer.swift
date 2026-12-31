@@ -24,8 +24,8 @@ enum OutputFormat: String, CaseIterable, Identifiable, Sendable {
         case .pdf: "For printing, at the exact paper size."
         case .illustrator: "A PDF whose photos and crops stay editable, opened in Illustrator. Only Illustrator can write .ai files: save it as .ai there."
         case .affinity: "A PDF whose photos and crops stay editable, opened in Affinity. Only Affinity can write .af files: save it as .af there."
-        case .jpeg: "One image per page, numbered when there is more than one."
-        case .png: "One image per page, with no compression loss, numbered when there is more than one."
+        case .jpeg: "One image per sheet, numbered when there is more than one."
+        case .png: "One image per sheet, with no compression loss, numbered when there is more than one."
         case .html: "One web page with everything inside."
         }
     }

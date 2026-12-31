@@ -10,72 +10,175 @@ struct CollageWindow: View {
     @State private var model = WindowModel()
     @State private var dropping = false
     @State private var importing = false
-    @State private var window: NSWindow?
+    @State private var docStatus = DocumentStatus()
 
-    private var collage: Collage { model.live ?? document.collage }
     private var name: String { fileURL?.deletingPathExtension().lastPathComponent ?? "Collage" }
+    private var window: NSWindow? { docStatus.window }
 
     var body: some View {
-        VStack(spacing: 0) {
-            messages
-            PageView(document: $document, model: model, add: { importing = true })
-                .padding(.horizontal, 48).padding(.top, 28)
-            Text(hint).font(.caption).foregroundStyle(.secondary).padding(.vertical, 10)
-            BottomBar(document: $document, model: model, add: { importing = true })
-                .padding(.bottom, 16)
+        // Split into parts so the compiler type-checks each in reasonable time.
+        canvas
+            .frame(minWidth: 760, minHeight: 560)
+            .toolbar { toolbar }
+            .background(WindowReader { docStatus.attach($0) })
+            .onDrop(of: [.fileURL, .image], isTargeted: $dropping) { providers in
+                Task { await drop(providers) }
+                return true
+            }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in
+                if case .success(let urls) = result { add(urls: urls) }
+            }
+            .focusedSceneValue(\.windowActions, actions)
+            .onAppear {
+                model.messages = document.problems
+                if !document.collage.photos.isEmpty { model.loadThumbs(document.collage.photos) }
+                // COLLAGE_SELECT=2 selects a photo at launch, for screenshots.
+                if let n = ProcessInfo.processInfo.environment["COLLAGE_SELECT"].flatMap(Int.init), document.collage.photos.indices.contains(n - 1) {
+                    model.selection = document.collage.photos[n - 1].id
+                }
+            }
+            .onChange(of: document.collage) { _, new in
+                model.loadThumbs(new.photos)
+                model.page = min(model.page, new.pageCount - 1)
+                if let id = model.selection, !new.photos.contains(where: { $0.id == id }) { model.selection = nil; model.cropping = nil }
+            }
+    }
+
+    private var canvas: some View {
+        ZStack(alignment: .bottom) {
+            Color.canvas.ignoresSafeArea().accessibilityHidden(true)
+            PageView(document: $document, model: model)
+            if document.collage.photos.isEmpty { emptyState.frame(maxWidth: .infinity, maxHeight: .infinity) }
+            BottomBar(document: $document, model: model)
         }
-        .frame(minWidth: 620, maxWidth: .infinity, minHeight: 480, maxHeight: .infinity)
-        .background(Color(nsColor: .underPageBackgroundColor).opacity(0.35))
-        .background(WindowFinder(window: $window))
-        .overlay {
-            if dropping { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.brand, lineWidth: 4).padding(4).allowsHitTesting(false) }
-        }
-        .onDrop(of: [.fileURL, .image], isTargeted: $dropping) { providers in
-            Task { await drop(providers) }
-            return true
-        }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in
-            if case .success(let urls) = result { add(urls: urls) }
-        }
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button("Add Photos", systemImage: "photo.badge.plus") { importing = true }.help("Add photos (⇧⌘A)")
-                Button("Print", systemImage: "printer") { printCollage() }.help("Print (⌘P)").disabled(!ready)
-                Button("Export", systemImage: "square.and.arrow.up") { export() }.help("Export (⌘E)").disabled(!ready)
+        .overlay(alignment: .bottomTrailing) {
+            if !document.collage.photos.isEmpty {
+                ZoomControl(model: model, sheets: document.collage.pageCount, turn: turn).padding(.trailing, 18).padding(.bottom, 18)
             }
         }
-        .focusedSceneValue(\.windowActions, actions)
-        .onAppear {
-            model.messages = document.problems
-            document.collage.photos.isEmpty ? () : model.loadThumbs(document.collage.photos)
+        .overlay(alignment: .topTrailing) { notifications }
+        .overlay(alignment: .top) {
+            if let busy = model.busy { note(busy) }
+            else if model.cropping != nil { note("Drag to move the photo · Scroll or pinch to zoom") }
         }
-        .onChange(of: document.collage) { _, new in
-            model.loadThumbs(new.photos)
-            model.page = min(model.page, new.pageCount - 1)
-            if let id = model.selection, !new.photos.contains(where: { $0.id == id }) { model.selection = nil; model.cropping = nil }
+        .overlay {
+            if dropping { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 4).padding(4).allowsHitTesting(false) }
         }
     }
 
     private var ready: Bool { !document.collage.photos.isEmpty && model.busy == nil }
-    private var hint: String {
-        if let busy = model.busy { return busy }
-        if collage.photos.isEmpty { return " " }
-        return model.cropping != nil ? "Drag to move the photo · Scroll or pinch to zoom" : "Drag borders to resize · Double-click a photo to crop · Drag photos to swap"
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.callout)
+            .padding(.horizontal, 14).padding(.vertical, 7)
+            .background(.regularMaterial, in: Capsule())
+            .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+            .padding(.top, 14)
     }
 
-    @ViewBuilder private var messages: some View {
-        if !model.messages.isEmpty {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 3) { ForEach(model.messages.prefix(6), id: \.self) { Text($0) }
-                    if model.messages.count > 6 { Text("and \(model.messages.count - 6) more") }
+    // MARK: Toolbar
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .navigation) { DocumentTitleView(status: docStatus).focusEffectDisabled() }
+            .withoutGlass()
+        ToolbarItem(placement: .navigation) {
+            Button { model.showList.toggle() } label: {
+                HStack(spacing: 6) {
+                    HStack(spacing: -8) {
+                        ForEach(document.collage.photos.prefix(3)) { p in
+                            ArtworkThumb(image: model.thumbs[p.id], height: 16)
+                                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color(nsColor: .windowBackgroundColor), lineWidth: 1))
+                        }
+                    }
+                    let n = document.collage.photos.count
+                    Text(n == 0 ? "No photos" : n == 1 ? "1 photo" : "\(n) photos")
                 }
-                Spacer()
-                Button("Dismiss", systemImage: "xmark") { model.messages = [] }.labelStyle(.iconOnly).buttonStyle(.plain)
             }
-            .padding(10)
-            .background(.orange.opacity(0.16), in: RoundedRectangle(cornerRadius: 8))
-            .padding([.horizontal, .top], 14)
+            .buttonStyle(ToolbarTextButtonStyle())
+            .toolTip("Photo list (⌥⌘L)")
+            .popover(isPresented: $model.showList, arrowEdge: .bottom) {
+                PhotoList(document: $document, model: model, add: { importing = true }).popoverSurface()
+            }
+            .focusEffectDisabled()
         }
+        .withoutGlass()
+        ToolbarItem(placement: .navigation) {
+            icon("Add Photos", "plus", "Add photos (⇧⌘A)") { importing = true }.focusEffectDisabled()
+        }
+        .withoutGlass()
+        FlexibleToolbarSpace()
+        ToolbarItem(placement: .primaryAction) {
+            HStack(spacing: 0) {
+                icon("Undo", "arrow.uturn.backward", "Undo (⌘Z)") { docStatus.undo() }.disabled(!docStatus.canUndo)
+                icon("Redo", "arrow.uturn.forward", "Redo (⇧⌘Z)") { docStatus.redo() }.disabled(!docStatus.canRedo)
+                Rectangle().fill(Color.primary.opacity(0.2)).frame(width: 1, height: 18).padding(.horizontal, 8).accessibilityHidden(true)
+                Button { printCollage() } label: { Label("Print", systemImage: "printer").labelStyle(.titleAndIcon) }
+                    .buttonStyle(ToolbarTextButtonStyle()).toolTip("Print (⌘P)").disabled(!ready)
+                Button { export() } label: { Label("Export", systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon) }
+                    .buttonStyle(ToolbarTextButtonStyle()).toolTip("Export as PDF, images or HTML (⌘E)").disabled(!ready)
+            }
+            .focusEffectDisabled()
+        }
+        .withoutGlass()
+        ToolbarItem(placement: .primaryAction) {
+            icon("Help", "questionmark.circle", "Help Docs Site (⌘?)") { NSWorkspace.shared.open(Links.help) }.focusEffectDisabled()
+        }
+        .withoutGlass()
+    }
+
+    private func icon(_ name: String, _ symbol: String, _ tip: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Label(name, systemImage: symbol).labelStyle(.iconOnly) }
+            .buttonStyle(ToolbarTextButtonStyle()).toolTip(tip)
+    }
+
+    // MARK: Notifications and empty state
+
+    private var notifications: some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            ForEach(Array(model.messages.prefix(4).enumerated()), id: \.offset) { i, text in
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(text)
+                        if i == 3, model.messages.count > 4 { Text("and \(model.messages.count - 4) more").font(.callout).foregroundStyle(.secondary) }
+                    }
+                    Spacer(minLength: 0)
+                    Button { model.messages.remove(at: i) } label: { Image(systemName: "xmark").frame(width: 24, height: 24).contentShape(Rectangle()) }
+                        .buttonStyle(.borderless).accessibilityLabel("Dismiss")
+                }
+                .padding(12).frame(width: 300)
+                .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .floatingBorder(12)
+                .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
+                .accessibilityElement(children: .contain)
+            }
+        }
+        .padding(16)
+    }
+
+    /// A small splash for a new collage, as in Repeat & Crop.
+    private var emptyState: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 6) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().interpolation(.high).frame(width: 88, height: 88).accessibilityHidden(true)
+                Text("Collage Arranger").font(.title.weight(.bold))
+                Text("Drop in your photos. Print the collage.").foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            Divider().padding(.vertical, 20)
+            VStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: "square.and.arrow.down.on.square").foregroundStyle(.secondary).accessibilityHidden(true)
+                    Text("Drop photos here").font(.headline)
+                }
+                Text("JPEG, PNG, HEIC, WebP or TIFF").font(.callout).foregroundStyle(.secondary)
+                Button("Choose Files…") { importing = true }.controlSize(.large).padding(.top, 6)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(width: 280)
+        .padding(.horizontal, 28).padding(.top, 26).padding(.bottom, 24)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     // MARK: Actions
@@ -94,20 +197,28 @@ struct CollageWindow: View {
             },
             shuffle: { endCrop(); document.collage.photos.shuffle() },
             resetBorders: { document.collage.dividers[c.key(model.page)] = nil },
-            swap: { by in
-                guard let i = c.photos.firstIndex(where: { $0.id == model.selection }), c.photos.indices.contains(i + by) else { return }
+            swap: { model.swap(by: $0, in: $document) },
+            turnPage: turn,
+            show: { item in BarItem.endEditing { model.open = model.open == item ? nil : item } },
+            toggleList: { model.showList.toggle() }, zoom: { model.setZoom($0 == 0 ? 1 : model.zoom * $0) },
+            landscape: $document.collage.settings.landscape,
+            step: { by in
+                guard !c.photos.isEmpty else { return }
                 endCrop()
-                document.collage.photos.swapAt(i, i + by)
-                model.page = (i + by) / c.settings.perPage
+                let i = c.photos.firstIndex { $0.id == model.selection }.map { min(c.photos.count - 1, max(0, $0 + by)) } ?? 0
+                model.page = i / c.settings.perPage
+                model.selection = c.photos[i].id
             },
-            turnPage: { endCrop(); model.selection = nil; model.page = min(max(0, model.page + $0), c.pageCount - 1) },
-            show: { model.open = model.open == $0 ? nil : $0 })
+            deselect: { endCrop(); model.selection = nil })
     }
 
+    private func turn(_ by: Int) {
+        endCrop()
+        model.selection = nil
+        model.page = min(max(0, model.page + by), document.collage.pageCount - 1)
+    }
     private func startCrop() {
-        guard let p = document.collage.photos.first(where: { $0.id == model.selection }) else { return }
-        model.draft = p.crop
-        model.cropping = p.id
+        if let p = document.collage.photos.first(where: { $0.id == model.selection }) { model.startCrop(p) }
     }
     private func endCrop() { model.endCrop(saveTo: $document) }
 
@@ -182,14 +293,4 @@ private extension NSItemProvider {
     func imageData() async -> Data? {
         await withCheckedContinuation { done in _ = loadDataRepresentation(for: .image) { data, _ in done.resume(returning: data) } }
     }
-}
-
-struct WindowFinder: NSViewRepresentable {
-    @Binding var window: NSWindow?
-    func makeNSView(context: Context) -> NSView {
-        let v = NSView()
-        DispatchQueue.main.async { window = v.window }
-        return v
-    }
-    func updateNSView(_ v: NSView, context: Context) {}
 }

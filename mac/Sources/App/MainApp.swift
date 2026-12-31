@@ -15,27 +15,26 @@ struct MainApp: App {
     init() {
         // Start with an empty collage, not the Open dialog.
         UserDefaults.standard.register(defaults: ["NSShowAppCentricOpenPanelInsteadOfUntitledFile": false])
+        KeyboardFocus.shared.start()
+        // COLLAGE_APPEARANCE=light|dark, for screenshots.
+        if let name = ProcessInfo.processInfo.environment["COLLAGE_APPEARANCE"] {
+            DispatchQueue.main.async { NSApplication.shared.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua) }
+        }
     }
 
     var body: some Scene {
         DocumentGroup(newDocument: CollageDocument()) { file in
-            CollageWindow(document: file.$document, fileURL: file.fileURL)
-                .tint(.brand)
+            CollageWindow(document: file.$document, fileURL: file.fileURL).keyboardFocusRings()
         }
-        .defaultSize(width: 1080, height: 800)
-        .commands { AppCommands() }
+        .defaultSize(width: 1200, height: 820)
+        .commands {
+            AppCommands()
+            MovePanelCommands()
+        }
 
-        Window("Keyboard Shortcuts", id: "shortcuts") { ShortcutsView() }
+        Window("Keyboard Shortcuts", id: "shortcuts") { ShortcutsView().keyboardFocusRings() }
             .windowResizability(.contentSize)
     }
-}
-
-extension Color {
-    /// The brand green, lighter on dark backgrounds.
-    static let brand = Color(nsColor: NSColor(name: nil) { look in
-        look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.25, green: 0.70, blue: 0.58, alpha: 1) : NSColor(srgbRed: 0.078, green: 0.392, blue: 0.314, alpha: 1)
-    })
 }
 
 /// What the front window can do, for the menus.
@@ -45,6 +44,13 @@ struct WindowActions {
     var swap: (Int) -> Void
     var turnPage: (Int) -> Void
     var show: (BarItem) -> Void
+    var toggleList: () -> Void
+    /// Multiplies the zoom; 0 fits the sheet.
+    var zoom: (Double) -> Void
+    var landscape: Binding<Bool>
+    /// Selects the next or previous photo.
+    var step: (Int) -> Void
+    var deselect: () -> Void
 }
 
 struct WindowActionsKey: FocusedValueKey { typealias Value = WindowActions }
@@ -71,22 +77,38 @@ struct AppCommands: Commands {
             Button("Export…") { actions?.export() }.keyboardShortcut("e").disabled(!ready)
             Button("Print…") { actions?.print() }.keyboardShortcut("p").disabled(!ready)
         }
-        CommandMenu("Collage") {
-            ForEach(BarItem.allCases) { item in
-                Button("\(item.title)…") { actions?.show(item) }
-                    .keyboardShortcut(KeyEquivalent(item.key)).disabled(actions == nil)
-            }
+        CommandGroup(after: .sidebar) {
+            Button("Photo List") { actions?.toggleList() }.keyboardShortcut("l", modifiers: [.command, .option]).disabled(actions == nil)
             Divider()
+            Button("Next Sheet") { actions?.turnPage(1) }.keyboardShortcut(.rightArrow, modifiers: [.command, .option]).disabled(actions?.canGoForward != true)
+            Button("Previous Sheet") { actions?.turnPage(-1) }.keyboardShortcut(.leftArrow, modifiers: [.command, .option]).disabled(actions?.canGoBack != true)
+        }
+        CommandGroup(after: .toolbar) {
+            Divider()
+            Button("Zoom In") { actions?.zoom(1.25) }.keyboardShortcut("+").disabled(!ready)
+            Button("Zoom Out") { actions?.zoom(0.8) }.keyboardShortcut("-").disabled(!ready)
+            Button("Zoom to Fit") { actions?.zoom(0) }.keyboardShortcut("0").disabled(!ready)
+            Divider()
+        }
+        CommandMenu("Layout") {
+            Button("Sheet…") { actions?.show(.sheet) }.keyboardShortcut("1").disabled(actions == nil)
+            Button("Layout…") { actions?.show(.layout) }.keyboardShortcut("2").disabled(actions == nil)
+            Button("Spacing…") { actions?.show(.spacing) }.keyboardShortcut("3").disabled(actions == nil)
+            Button("Selected Photo…") { actions?.show(.photo) }.keyboardShortcut("i").disabled(actions?.hasSelection != true)
+            Divider()
+            if let landscape = actions?.landscape { Toggle("Landscape", isOn: landscape).keyboardShortcut("l", modifiers: [.command, .shift]) }
             Button("Shuffle") { actions?.shuffle() }.keyboardShortcut("r").disabled(!ready)
-            Button("Reset Borders on This Page") { actions?.resetBorders() }.disabled(actions?.hasMovedBorders != true)
-            Divider()
-            Button("Previous Page") { actions?.turnPage(-1) }.keyboardShortcut(.pageUp, modifiers: []).disabled(actions?.canGoBack != true)
-            Button("Next Page") { actions?.turnPage(1) }.keyboardShortcut(.pageDown, modifiers: []).disabled(actions?.canGoForward != true)
+            Button("Reset Borders on This Sheet") { actions?.resetBorders() }.disabled(actions?.hasMovedBorders != true)
         }
         CommandMenu("Photo") {
-            Button(actions?.isCropping == true ? "Finish Cropping" : "Crop") { actions?.crop() }.keyboardShortcut("k").disabled(actions?.hasSelection != true)
-            Button("Swap with Previous") { actions?.swap(-1) }.keyboardShortcut(.leftArrow, modifiers: [.command, .option]).disabled(actions?.hasSelection != true)
-            Button("Swap with Next") { actions?.swap(1) }.keyboardShortcut(.rightArrow, modifiers: [.command, .option]).disabled(actions?.hasSelection != true)
+            Button(actions?.isCropping == true ? "Finish Cropping" : "Crop") { actions?.crop() }
+                .keyboardShortcut("c", modifiers: [.command, .option]).disabled(actions?.hasSelection != true)
+            Button("Swap with Previous") { actions?.swap(-1) }.keyboardShortcut(.leftArrow, modifiers: [.command, .control]).disabled(actions?.hasSelection != true)
+            Button("Swap with Next") { actions?.swap(1) }.keyboardShortcut(.rightArrow, modifiers: [.command, .control]).disabled(actions?.hasSelection != true)
+            Divider()
+            Button("Next Photo") { actions?.step(1) }.keyboardShortcut("]", modifiers: [.command, .option]).disabled(!ready)
+            Button("Previous Photo") { actions?.step(-1) }.keyboardShortcut("[", modifiers: [.command, .option]).disabled(!ready)
+            Button("Deselect") { actions?.deselect() }.keyboardShortcut("d", modifiers: [.command, .option]).disabled(actions?.hasSelection != true)
             Divider()
             Button("Remove from Collage") { actions?.remove() }.keyboardShortcut(.delete).disabled(actions?.hasSelection != true)
         }
@@ -117,10 +139,13 @@ enum About {
 
 struct ShortcutsView: View {
     private let rows: [(String, String)] = [
-        ("⇧⌘A", "Add photos"), ("⌘E", "Export"), ("⌘P", "Print"), ("⌘1 to ⌘3", "Photos, Layout, Paper"), ("⌘R", "Shuffle"),
-        ("Double-click or ⌘K", "Crop a photo"), ("Return, Esc", "While cropping: done, or leave it as it was"),
-        ("Arrows, + −", "While cropping: move and zoom"), ("⌥⌘← ⌥⌘→", "Swap the photo with its neighbor"),
-        ("⌘⌫", "Remove the photo"), ("Page Up, Page Down", "Turn the page"),
+        ("⇧⌘A", "Add photos"), ("⌘E", "Export"), ("⌘P", "Print"),
+        ("⌘1, ⌘2, ⌘3", "Sheet, Layout, Spacing"), ("⌘I", "The selected photo"), ("⇧⌘L", "Landscape"), ("⌘R", "Shuffle"),
+        ("⌘+ / ⌘−", "Zoom in, zoom out (or pinch)"), ("⌘0", "Zoom to fit"), ("⌥⌘L", "Photo list"), ("⌥⌘→ / ⌥⌘←", "Next, previous sheet"),
+        ("⌥⌘] / ⌥⌘[", "Next, previous photo"), ("⌥⌘C", "Crop (or double-click, or Return on a photo)"),
+        ("Arrows, + −", "While cropping: move and zoom"), ("Return, Esc", "While cropping: done, or leave it as it was"),
+        ("⌃⌘→ / ⌃⌘←", "Swap the photo with the next or previous"), ("⌥⌘D", "Deselect"), ("⌘⌫", "Remove the photo"),
+        ("⌘?", "Help"), ("⌘/", "Keyboard shortcuts"),
     ]
     var body: some View {
         Grid(alignment: .leading, horizontalSpacing: 22, verticalSpacing: 9) {

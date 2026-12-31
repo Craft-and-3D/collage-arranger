@@ -6,7 +6,9 @@ import SwiftUI
 struct PageView: View {
     @Binding var document: CollageDocument
     @Bindable var model: WindowModel
-    var add: () -> Void
+    /// Room kept free at the bottom for the floating bar.
+    static let bottomInset: CGFloat = 80
+    @State private var pinchFrom: Double?
     @State private var dragged: (id: UUID, at: CGPoint)?
     @State private var active: String?
     @State private var panFrom: Crop?
@@ -20,22 +22,51 @@ struct PageView: View {
     var body: some View {
         GeometryReader { space in
             let size = collage.settings.pageSize
-            let k = min(space.size.width / size.w, space.size.height / size.h)
-            page(k)
-                .frame(width: size.w * k, height: size.h * k)
-                .position(x: space.size.width / 2, y: space.size.height / 2)
+            let fit = max(0.1, min((space.size.width - 64) / size.w, (space.size.height - Self.bottomInset - 72) / size.h))
+            let k = fit * model.zoom, zoomed = model.zoom > 1.001
+            ZStack {
+                if zoomed {
+                    // Zoomed, the sheet scrolls behind the floating bar.
+                    ScrollView([.horizontal, .vertical]) {
+                        page(k).frame(width: size.w * k, height: size.h * k)
+                            .padding(.horizontal, 48).padding(.top, 48).padding(.bottom, Self.bottomInset + 48)
+                            .background(FreeScrolling())
+                            .frame(minWidth: space.size.width, minHeight: space.size.height)
+                    }
+                } else if !collage.photos.isEmpty {
+                    page(k).frame(width: size.w * k, height: size.h * k)
+                        .position(x: space.size.width / 2, y: (space.size.height - Self.bottomInset) / 2)
+                }
+            }
+            .onChange(of: fit, initial: true) { _, f in model.fitScale = f }
         }
+        .contentShape(Rectangle())
+        .onTapGesture { clear() }
+        .simultaneousGesture(MagnifyGesture()
+            .onChanged { g in
+                guard model.cropping == nil else { return }
+                let from = pinchFrom ?? model.zoom
+                pinchFrom = from
+                model.zoom = min(WindowModel.zoomRange.upperBound, max(WindowModel.zoomRange.lowerBound, from * g.magnification))
+            }
+            .onEnded { _ in pinchFrom = nil })
         .onAppear { startWheel() }
         .onDisappear { if let wheel { NSEvent.removeMonitor(wheel) }; wheel = nil }
+    }
+
+    /// A click off the photos: ends the crop, clears the selection and closes the panel.
+    private func clear() {
+        model.endCrop(saveTo: $document)
+        model.selection = nil
+        if model.open != nil { BarItem.endEditing { model.open = nil } }
     }
 
     private func page(_ k: Double) -> some View {
         let c = collage, (boxes, edges) = c.layout(model.page), photos = Array(c.photos(on: model.page))
         return ZStack(alignment: .topLeading) {
             Rectangle().fill(Color(cgColor: Renderer.color(c.settings.color)))
-                .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
-                .onTapGesture { model.endCrop(saveTo: $document); model.selection = nil }
-            if photos.isEmpty { empty }
+                .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+                .onTapGesture { clear() }
             ForEach(Array(zip(photos, boxes)), id: \.0.id) { photo, box in
                 tile(photo, box, k, boxes: boxes, photos: photos)
             }
@@ -47,22 +78,6 @@ struct PageView: View {
             }
         }
         .coordinateSpace(.named("page"))
-    }
-
-    private var empty: some View {
-        Button(action: add) {
-            VStack(spacing: 10) {
-                Image(systemName: "photo.on.rectangle.angled").font(.system(size: 44, weight: .light)).foregroundStyle(Color(nsColor: NSColor(srgbRed: 0.078, green: 0.392, blue: 0.314, alpha: 1)))
-                Text("Drop your photos here").font(.title2.weight(.semibold))
-                Text("or click to choose files").foregroundStyle(.black.opacity(0.6))
-            }
-            .foregroundStyle(.black.opacity(0.85))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { RoundedRectangle(cornerRadius: 10).strokeBorder(.black.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])) }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .padding(22)
     }
 
     // MARK: Photos
@@ -85,7 +100,7 @@ struct PageView: View {
         .clipped()
         .overlay {
             if target { Rectangle().fill(.orange.opacity(0.22)).overlay { Rectangle().strokeBorder(.orange, lineWidth: 4) } }
-            else if model.selection == p.id { Rectangle().strokeBorder(Color(red: 0.09, green: 0.66, blue: 0.49), lineWidth: 3) }
+            else if model.selection == p.id { Rectangle().strokeBorder(Color.accentColor, lineWidth: 2.5) }
             if cropping { Thirds().stroke(.white.opacity(0.55), lineWidth: 1) }
         }
         .contentShape(Rectangle())
@@ -137,11 +152,9 @@ struct PageView: View {
     private func rect(_ b: Box, _ k: Double) -> CGRect { CGRect(x: b.x * k, y: b.y * k, width: b.w * k, height: b.h * k) }
 
     private func startCrop(_ p: Photo) {
-        guard model.cropping != p.id, model.busy == nil else { return }
+        guard model.cropping != p.id else { return }
         model.endCrop(saveTo: $document)
-        model.selection = p.id
-        model.draft = p.crop
-        model.cropping = p.id
+        model.startCrop(p)
         focus = p.id
     }
 
@@ -195,7 +208,7 @@ struct PageView: View {
         let length = e.span * k, shown = active == e.id, home = shown && e.offset == 0
         return ZStack {
             Color.clear
-            Capsule().fill(home ? Color.orange : Color(red: 0.09, green: 0.49, blue: 0.39))
+            Capsule().fill(home ? Color.orange : Color.accentColor)
                 .overlay { Capsule().stroke(.white, lineWidth: 1.5) }
                 .frame(width: e.vertical ? 5 : min(28, length * 0.65), height: e.vertical ? min(28, length * 0.65) : 5)
                 .opacity(shown ? 1 : 0.8)

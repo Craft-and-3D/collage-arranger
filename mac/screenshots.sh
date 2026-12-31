@@ -1,0 +1,31 @@
+#!/bin/zsh
+# Pictures of the built app, for checking its look (CI) and for the website.
+#   ./screenshots.sh FOLDER [PROJECT.collage]
+set -uo pipefail
+OUT="${1:A}"; HERE="${0:A:h}"; DOC="${2:-$HERE/../fixtures/web.collage}"; DOC="${DOC:A}"
+APP="$HERE/build/CollageArranger.app"
+mkdir -p "$OUT"
+cat > /tmp/window.swift <<'S'
+import CoreGraphics
+let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]
+let mine = all.filter { ($0[kCGWindowOwnerName as String] as? String)?.hasPrefix("Collage") == true && $0[kCGWindowLayer as String] as? Int == 0 }
+func area(_ w: [String: Any]) -> Double { let b = w[kCGWindowBounds as String] as! [String: Double]; return b["Width"]! * b["Height"]! }
+if let w = mine.max(by: { area($0) < area($1) }) { print(w[kCGWindowNumber as String] as! Int) }
+S
+swiftc -o /tmp/window /tmp/window.swift
+shot() { # name, file or "", KEY=value…
+  local name=$1 file=$2; shift 2
+  local env=(); for e in "$@"; do env+=(--env "$e"); done
+  if [[ -n $file ]]; then open -n -F "${env[@]}" -a "$APP" "$file"; else open -n -F "${env[@]}" "$APP"; fi
+  sleep 6
+  local id=$(/tmp/window)
+  [[ -n $id ]] && screencapture -x -o -l"$id" "$OUT/$name.png" || { echo "no window for $name"; screencapture -x "$OUT/$name-screen.png"; }
+  pkill -x CollageArranger; sleep 1
+}
+shot empty ""
+shot light "$DOC" COLLAGE_APPEARANCE=light
+shot dark "$DOC" COLLAGE_APPEARANCE=dark COLLAGE_OPEN_PANEL=spacing
+shot sheet "$DOC" COLLAGE_APPEARANCE=light COLLAGE_OPEN_PANEL=sheet
+shot layout "$DOC" COLLAGE_APPEARANCE=light COLLAGE_OPEN_PANEL=layout
+shot photo "$DOC" COLLAGE_APPEARANCE=light COLLAGE_SELECT=2
+ls -la "$OUT"
