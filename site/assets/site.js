@@ -1,0 +1,25 @@
+// The collage on the homepage, and copy buttons on commands. Loads nothing.
+const LAYOUTS = {"columns": {"shape": 0.70707, "boxes": [[3.333, 2.357, 46.071, 13.131], [50.595, 2.357, 46.071, 33.562], [3.333, 16.33, 46.071, 19.697], [50.595, 36.76, 46.071, 12.586], [3.333, 36.869, 46.071, 26.263], [50.595, 50.188, 46.071, 16.781], [50.595, 67.81, 46.071, 29.833], [3.333, 63.973, 46.071, 13.131], [3.333, 77.946, 46.071, 19.697]]}, "rows": {"shape": 1.41429, "boxes": [[2.357, 3.333, 50.0, 30.317], [2.357, 34.841, 15.82, 30.317], [2.357, 66.349, 26.503, 30.317], [19.019, 34.841, 42.187, 30.317], [29.702, 66.349, 19.877, 30.317], [53.199, 3.333, 44.444, 30.317], [50.421, 66.349, 19.877, 30.317], [62.048, 34.841, 35.595, 30.317], [71.14, 66.349, 26.503, 30.317]]}, "shuffled": {"shape": 0.70707, "boxes": [[3.333, 44.8, 30.317, 20.801], [34.841, 18.703, 30.317, 41.346], [3.333, 66.442, 30.317, 31.201], [34.841, 2.357, 30.317, 15.505], [34.841, 60.891, 30.317, 36.752], [66.349, 41.931, 30.317, 29.049], [3.333, 2.357, 30.317, 41.601], [66.349, 71.822, 30.317, 25.821], [66.349, 2.357, 30.317, 38.732]]}};
+const sheet = document.querySelector('.sheet');
+function show(name) {
+  const l = LAYOUTS[name];
+  sheet.style.setProperty('--shape', l.shape);
+  [...sheet.children].forEach((d, i) => ['left', 'top', 'width', 'height'].forEach((k, j) => { d.style[k] = l.boxes[i][j] + '%'; }));
+  document.querySelectorAll('.tries button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.show === name));
+}
+if (sheet) {
+  document.querySelectorAll('.tries button').forEach((b) => b.addEventListener('click', () => show(b.dataset.show)));
+  show('columns');
+}
+const live = Object.assign(document.createElement('p'), { className: 'sr-only' });
+live.setAttribute('role', 'status');
+document.body.append(live);
+document.querySelectorAll('.cmd').forEach((c) => {
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: 'Copy' });
+  b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(c.querySelector('pre').textContent.trim()); b.textContent = live.textContent = 'Copied'; }
+    catch { b.textContent = live.textContent = 'Press ⌘C'; }
+    setTimeout(() => { b.textContent = 'Copy'; live.textContent = ''; }, 2000);
+  });
+  c.append(b);
+});

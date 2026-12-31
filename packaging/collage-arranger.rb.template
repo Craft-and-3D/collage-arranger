@@ -1,0 +1,26 @@
+cask "collage-arranger" do
+  version "__VERSION__"
+  sha256 "__SHA256__"
+
+  url "https://github.com/Craft-and-3D/collage-arranger/releases/download/v#{version}/CollageArranger-#{version}-homebrew.zip"
+  name "Collage Arranger"
+  desc "Make photo collages for print or editing"
+  homepage "https://collage.tombigel.com/"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  depends_on macos: :sonoma
+
+  app "CollageArranger.app"
+
+  uninstall quit: "com.tombigel.CollageArranger"
+
+  zap trash: [
+    "~/Library/Caches/com.tombigel.CollageArranger",
+    "~/Library/Preferences/com.tombigel.CollageArranger.plist",
+    "~/Library/Saved Application State/com.tombigel.CollageArranger.savedState",
+  ]
+end

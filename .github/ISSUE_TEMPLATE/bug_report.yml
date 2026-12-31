@@ -1,0 +1,23 @@
+name: Bug report
+description: Something in Collage Arranger doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you saw, and what you expected instead. Only attach photos you're happy to make public.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options: [The Mac app, The web app, Both]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The app's version (Collage Arranger ▸ About), and your macOS or browser version.

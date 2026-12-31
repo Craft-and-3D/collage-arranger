@@ -1,0 +1,25 @@
+{
+  "fill": {
+    "automatic-gradient": "extended-srgb:0.07843,0.39216,0.31373,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "tiles.svg",
+          "name": "tiles"
+        },
+        {
+          "image-name": "sheet.svg",
+          "name": "sheet"
+        }
+      ],
+      "name": "sheet"
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}

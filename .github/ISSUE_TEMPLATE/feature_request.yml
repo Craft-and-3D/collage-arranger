@@ -1,0 +1,11 @@
+name: Feature request
+description: An idea for Collage Arranger
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: Describe the idea and what it helps you make.
+    validations:
+      required: true

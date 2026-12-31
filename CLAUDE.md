@@ -1,0 +1,11 @@
+# Collage Arranger: notes for Claude Code
+
+- `SPEC.md` is the source of truth. Change it and `tools/make-fixtures.py` first, then both apps. Never generate fixtures from an app, never copy code between the apps.
+- This repository is public. The web app's code is private: never commit it here.
+- Collage Arranger is small on purpose: drop photos, adjust, print or export. Question every new setting.
+- The look follows Repeat & Crop (same author): the web app's toolbar, grouped left panel and floating pill; the Mac app's floating bar with panels.
+- Photos never leave the device. The web app's CSP has `connect-src 'none'`; keep it.
+- Exported PDFs keep photos uncropped, as separate objects, not resampled, without their EXIF data.
+- Never call a file `.ai` or `.af` that Illustrator or Affinity didn't write.
+- Text is US English.
+- Ask Tom before publishing the site, a release or the Homebrew cask.

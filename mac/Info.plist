@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key><string>Collage Arranger</string>
+	<key>CFBundleDocumentTypes</key>
+	<array><dict>
+		<key>CFBundleTypeName</key><string>Collage</string>
+		<key>CFBundleTypeRole</key><string>Editor</string>
+		<key>LSHandlerRank</key><string>Owner</string>
+		<key>LSItemContentTypes</key><array><string>com.tombigel.collage.project</string></array>
+	</dict></array>
+	<key>CFBundleExecutable</key><string>CollageArranger</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundleIconName</key><string>AppIcon</string>
+	<key>CFBundleIdentifier</key><string>com.tombigel.CollageArranger</string>
+	<key>CFBundleName</key><string>Collage Arranger</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>1.0.0</string>
+	<key>CFBundleVersion</key><string>1</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
+	<key>LSMinimumSystemVersion</key><string>14.0</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSHumanReadableCopyright</key><string>© 2026 Tom Bigelajzen</string>
+	<key>NSPrincipalClass</key><string>NSApplication</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array><dict>
+		<key>UTTypeConformsTo</key><array><string>public.data</string></array>
+		<key>UTTypeDescription</key><string>Collage</string>
+		<key>UTTypeIdentifier</key><string>com.tombigel.collage.project</string>
+		<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>collage</string></array></dict>
+	</dict></array>
+</dict>
+</plist>

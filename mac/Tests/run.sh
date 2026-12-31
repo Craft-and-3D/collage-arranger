@@ -1,0 +1,7 @@
+#!/bin/zsh
+# Builds and runs the tests (no Xcode project).
+set -euo pipefail
+cd "${0:A:h}/.."
+mkdir -p build
+swiftc -O -swift-version 5 -o build/collage-tests Tests/main.swift Sources/Core/*.swift Sources/IO/*.swift Sources/Render/*.swift
+build/collage-tests "$PWD/.." "$PWD/../fixtures/web.collage"

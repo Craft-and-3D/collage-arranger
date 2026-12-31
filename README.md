@@ -1,0 +1,41 @@
+# Collage Arranger
+
+**Drop in your photos. Print the collage.**
+
+A small Mac app and web app that lays out photos on paper, for printing or for editing further.
+
+- Columns (masonry) or rows (justified), as many photos per page as you like, on as many pages as it takes.
+- Drag the borders, swap photos, crop in place.
+- Prints at the exact paper size. Exports PDF, JPEG, PNG and HTML.
+- For Illustrator and Affinity: a PDF in which every photo is a separate, whole image inside its own crop. Only those apps can write real `.ai` and `.af` files, so you save it as one there.
+- Projects (`.collage`) open in both apps.
+- Free, no account. Photos never leave your device.
+
+## What's here
+
+The Mac app, the specification both apps follow, and the website. The web app's code is in its own, private repository, as with [Repeat & Crop](https://github.com/Craft-and-3D/RepeatAndCrop).
+
+| Folder | What |
+|---|---|
+| [`SPEC.md`](SPEC.md), `fixtures/` | How collages are laid out and stored. Both apps must pass the fixtures. |
+| `mac/` | The Mac app: SwiftUI, built with `swiftc`, no Xcode project. macOS 14 or later. |
+| `site/` | The homepage and help. |
+| `packaging/` | The Homebrew cask, filled in by `mac/release.sh`. |
+
+## Build and test
+
+```bash
+mac/Tests/run.sh               # Mac tests
+mac/build.sh                   # build and install to ~/Applications
+python3 tools/make-fixtures.py # fixtures, from the spec
+```
+
+## Release
+
+`mac/release.sh X.Y.Z --dry-run` does everything up to a signed, notarized, checked zip. Without `--dry-run` it publishes: a GitHub release and the cask in Craft-and-3D/homebrew-tap. The website is published by running the `pages` workflow by hand.
+
+## Acknowledgements
+
+Collage Arranger ships no third-party code, fonts or images. The Mac app uses Apple's frameworks and SF Symbols. The logo and the sample pictures are the project's own.
+
+MIT License.
