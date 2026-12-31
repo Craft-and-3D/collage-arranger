@@ -23,3 +23,37 @@ document.querySelectorAll('.cmd').forEach((c) => {
   });
   c.append(b);
 });
+
+// Tabs (the home page's hero): click or arrow keys switch panels.
+document.querySelectorAll('[data-tabs]').forEach((box) => {
+  const tabs = [...box.querySelectorAll('[role="tab"]')];
+  const select = (tab) => {
+    tabs.forEach((t) => {
+      const on = t === tab;
+      t.setAttribute('aria-selected', on);
+      t.tabIndex = on ? 0 : -1;
+      const panel = document.getElementById(t.getAttribute('aria-controls'));
+      panel.hidden = !on;
+      panel.classList.remove('shown');
+      if (on) { void panel.offsetWidth; panel.classList.add('shown'); }   // replay its entrance
+    });
+  };
+  // A link to #mac or #web opens that tab.
+  const fromHash = () => {
+    const id = location.hash.slice(1);
+    const tab = tabs.find((t) => t.getAttribute('aria-controls') === id);
+    if (tab) select(tab);
+  };
+  addEventListener('hashchange', fromHash);
+  fromHash();
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => select(tab));
+    tab.addEventListener('keydown', (e) => {
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      const next = tabs[(i + d + tabs.length) % tabs.length];
+      select(next); next.focus(); e.preventDefault();
+    });
+  });
+});
+
