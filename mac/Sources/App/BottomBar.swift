@@ -355,7 +355,7 @@ private struct SpacingPanel: View {
             Section {
                 ColorPicker("Background color", selection: Binding(
                     get: { Color(hex: document.collage.settings.color) },
-                    set: { document.collage.settings.color = $0.hex.lowercased() }), supportsOpacity: false)
+                    set: { document.collage.settings.color = $0.hex }), supportsOpacity: false)
             }
         }
         .popoverForm()

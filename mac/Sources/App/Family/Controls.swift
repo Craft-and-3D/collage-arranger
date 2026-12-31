@@ -64,7 +64,7 @@ extension View {
 /// The panel's pointer: a small triangle in the panel's color, pointing at the button
 /// (down for the bottom bar, left for the side bar), with the border on its two sides.
 struct PanelCaret: View {
-    let edge: Edge
+    let edge: SwiftUI.Edge
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -95,7 +95,7 @@ struct PanelBackground: View {
 }
 
 private struct CaretShape: Shape {
-    let edge: Edge
+    let edge: SwiftUI.Edge
     /// Only the two sides, for the border (the base meets the panel).
     var open = false
 
@@ -122,6 +122,18 @@ extension View {
 }
 
 extension Color {
+    /// "#RRGGBB", as projects store it.
+    var hex: String {
+        let c = NSColor(self).usingColorSpace(.sRGB) ?? .white
+        let part = { (v: CGFloat) in max(0, min(255, Int((v * 255).rounded()))) }
+        return String(format: "#%02x%02x%02x", part(c.redComponent), part(c.greenComponent), part(c.blueComponent))
+    }
+
+    init(hex: String) {
+        let v = Int(hex.dropFirst(), radix: 16) ?? 0xFFFFFF
+        self.init(.sRGB, red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
+    }
+
     /// Behind the sheet: in dark mode clearly darker than the sidebar and the bars.
     static let canvas = Color(nsColor: NSColor(name: "canvas") { a in
         a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 0.10, alpha: 1) : .underPageBackgroundColor
