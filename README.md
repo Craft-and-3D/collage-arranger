@@ -2,11 +2,11 @@
 
 **Drop in your photos. Print the collage.**
 
-A small Mac app and web app that lays out photos on paper, for printing or for editing further.
+A small Mac app and web app that lays out photos on a sheet, for printing or for editing further.
 
-- Columns (masonry) or rows (justified), as many photos per page as you like, on as many pages as it takes.
+- Columns (masonry) or rows (justified), as many photos per sheet as you like, on as many sheets as it takes.
 - Drag the borders, swap photos, crop in place.
-- Prints at the exact paper size. Exports PDF, JPEG, PNG and HTML.
+- Prints at the exact sheet size. Exports PDF, JPEG, PNG and HTML.
 - For Illustrator and Affinity: a PDF in which every photo is a separate, whole image inside its own crop. Only those apps can write real `.ai` and `.af` files, so you save it as one there.
 - Projects (`.collage`) open in both apps.
 - Free, no account. Photos never leave your device.
@@ -19,7 +19,7 @@ The Mac app, the specification both apps follow, and the website. The web app's 
 |---|---|
 | [`SPEC.md`](SPEC.md), `fixtures/` | How collages are laid out and stored. Both apps must pass the fixtures. |
 | `mac/` | The Mac app: SwiftUI, built with `swiftc`, no Xcode project. macOS 14 or later. |
-| `site/` | The homepage and help. |
+| `site/` | The homepage and docs. |
 | `packaging/` | The Homebrew cask, filled in by `mac/release.sh`. |
 
 ## Build and test

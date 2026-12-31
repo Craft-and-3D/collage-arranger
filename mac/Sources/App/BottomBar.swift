@@ -317,7 +317,7 @@ private struct LayoutPanel: View {
                     Text("Masonry").tag(LayoutMode.masonry)
                     Text("Justified").tag(LayoutMode.justified)
                 }
-                .pickerStyle(.segmented).labelsHidden()
+                .pickerStyle(.segmented).labelsHidden().frame(maxWidth: .infinity)
                 LabeledContent("Photos per sheet") {
                     NumberBox(title: "Photos per sheet",
                               value: Binding(get: { Double(document.collage.settings.perPage) }, set: { document.collage.settings.perPage = Int($0.rounded()) }),
@@ -398,13 +398,15 @@ private struct PhotoPanel: View {
                 }
             }
             Section {
-                HStack {
-                    Button("Previous", systemImage: "arrow.left") { model.swap(by: -1, in: $document) }.disabled(i == 0)
-                    Button("Next", systemImage: "arrow.right") { model.swap(by: 1, in: $document) }.disabled(i >= photos.count - 1)
-                    Spacer()
-                    Button("Remove", role: .destructive) { document.collage.photos.removeAll { $0.id == photo.id } }
+                LabeledContent("Swap with") {
+                    HStack {
+                        Button("Previous") { model.swap(by: -1, in: $document) }.disabled(i == 0)
+                        Button("Next") { model.swap(by: 1, in: $document) }.disabled(i >= photos.count - 1)
+                    }
+                    .fixedSize()
                 }
-            } header: { Text("Swap with") }
+                Button("Remove from Collage", role: .destructive) { document.collage.photos.removeAll { $0.id == photo.id } }
+            }
         }
         .popoverForm()
     }

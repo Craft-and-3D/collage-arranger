@@ -5,6 +5,7 @@ set -uo pipefail
 OUT="${1:A}"; HERE="${0:A:h}"; DOC="${2:-$HERE/../fixtures/web.collage}"; DOC="${DOC:A}"
 APP="$HERE/build/CollageArranger.app"
 mkdir -p "$OUT"
+cp "$DOC" /tmp/Summer.collage; DOC=/tmp/Summer.collage
 cat > /tmp/window.swift <<'S'
 import CoreGraphics
 let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]
