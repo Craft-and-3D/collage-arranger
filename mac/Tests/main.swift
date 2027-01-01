@@ -101,6 +101,8 @@ func same(_ t: TextDraw, _ want: SheetFixtures.Set, x: Double, y: Double) -> Boo
 }
 func drawnWidth(_ l: TextDraw.Line) -> Double { CTLineGetTypographicBounds(Fonts.line(l), nil, nil, nil) * TextSetter.point }
 for c in more.text {
+    // This one is for apps without the Mac's own fonts.
+    if c.blocks.contains(where: { FontInfo.named($0.font ?? "")?.like != nil }) { continue }
     let box = Box(x: 0, y: 0, w: c.width, h: c.height), t = Fonts.setter.set(c.blocks.map(\.part), c.fit, box: box, inner: box, fill: "", top: false)
     check(same(t, .init(scale: c.scale, cut: c.cut, lines: c.lines), x: 0, y: 0), "text, \(c.name): \(t.scale) \(t.cut) \(t.lines.map { ($0.part, $0.text, $0.x, $0.y, $0.w) })")
     // What gets drawn must be as wide as what was measured.
