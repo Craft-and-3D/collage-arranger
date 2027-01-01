@@ -105,11 +105,11 @@ struct TextSetter {
     private struct Row { var letters: [Letter], width: Double, rtl: Bool }
 
     /// The direction of the first letter.
-    private static func isRTL(_ letters: [Letter]) -> Bool {
-        let first = letters.first {
-            switch $0.scalar.properties.generalCategory { case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter: true; default: false }
+    static func isRTL(_ text: some Sequence<Unicode.Scalar>) -> Bool {
+        let first = text.first {
+            switch $0.properties.generalCategory { case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter: true; default: false }
         }
-        guard let u = first?.scalar.value else { return false }
+        guard let u = first?.value else { return false }
         return (0x590...0x8FF).contains(u) || (0xFB1D...0xFDFF).contains(u) || (0xFE70...0xFEFF).contains(u)
     }
 
@@ -129,7 +129,7 @@ struct TextSetter {
                 words[words.count - 1].letters.append(l)
             }
             for i in words.indices { words[i].width = measure.width(words[i].letters[...]) }
-            return Paragraph(words: words, rtl: p.look.dir == .auto ? Self.isRTL(letters) : p.look.dir == .rtl)
+            return Paragraph(words: words, rtl: p.look.dir == .auto ? Self.isRTL(letters.map(\.scalar)) : p.look.dir == .rtl)
         }
     }
 

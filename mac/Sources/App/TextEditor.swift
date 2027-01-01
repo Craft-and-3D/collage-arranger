@@ -54,6 +54,8 @@ final class RichText: NSObject, NSTextViewDelegate {
         view.allowsUndo = false
         view.isAutomaticQuoteSubstitutionEnabled = false
         view.isAutomaticDashSubstitutionEnabled = false
+        // A light mark, so that the color of the words shows while it is chosen.
+        view.selectedTextAttributes = [.backgroundColor: NSColor(srgbRed: 42 / 255, green: 127 / 255, blue: 85 / 255, alpha: 0.24)]
         view.textContainerInset = NSSize(width: 3, height: 5)
         view.isVerticallyResizable = true
         view.isHorizontallyResizable = false
@@ -122,10 +124,7 @@ final class RichText: NSObject, NSTextViewDelegate {
         guard !view.hasMarkedText() else { return }
         storage.beginEditing()
         for (p, range) in zip(blocks, paragraphs) {
-            let style = NSMutableParagraphStyle()
-            style.alignment = p.look.align == .left ? .left : p.look.align == .center ? .center : .right
-            style.baseWritingDirection = p.look.dir == .auto ? .natural : p.look.dir == .ltr ? .leftToRight : .rightToLeft
-            style.paragraphSpacing = split ? 4 : 0
+            let style = lines(p.look)
             let whole = NSRange(location: range.location, length: min(range.length + 1, storage.length - range.location))
             storage.addAttribute(.paragraphStyle, value: style, range: whole)
             storage.enumerateAttribute(.textStyle, in: whole) { value, r, _ in
@@ -133,6 +132,13 @@ final class RichText: NSObject, NSTextViewDelegate {
             }
         }
         storage.endEditing()
+    }
+    private func lines(_ look: TextLook) -> NSParagraphStyle {
+        let style = NSMutableParagraphStyle()
+        style.alignment = look.align == .left ? .left : look.align == .center ? .center : .right
+        style.baseWritingDirection = look.dir == .auto ? .natural : look.dir == .ltr ? .leftToRight : .rightToLeft
+        style.paragraphSpacing = split ? 4 : 0
+        return style
     }
     private static func shown(_ s: TextStyle, _ look: TextLook) -> [NSAttributedString.Key: Any] {
         [.font: Fonts.font(look.font, s, size: max(12, min(26, 8 + look.size / 2))) as NSFont, .foregroundColor: color(s.color.isEmpty ? look.color : s.color), .ligature: 0]
@@ -146,8 +152,9 @@ final class RichText: NSObject, NSTextViewDelegate {
         let r = view.selectedRange()
         if r.length == 0 {
             if let next, next.at == r.location { return next.style }
-            let p = paragraphs[paragraph(at: r.location)]
-            guard p.length > 0 else { return TextStyle() }
+            let i = paragraph(at: r.location), p = paragraphs[i]
+            // A heading is bold from its first letter.
+            guard p.length > 0 else { return TextStyle(bold: blocks[i].kind != .p) }
             return style(at: max(p.location, min(r.location, NSMaxRange(p)) - 1))
         }
         var all: [TextStyle] = []
@@ -163,7 +170,7 @@ final class RichText: NSObject, NSTextViewDelegate {
         style = current()
         var attributes = Self.shown(style, touched[0].look)
         attributes[.textStyle] = style.key
-        if let p = storage.length > 0 ? storage.attribute(.paragraphStyle, at: min(view.selectedRange().location, storage.length - 1), effectiveRange: nil) : nil { attributes[.paragraphStyle] = p }
+        attributes[.paragraphStyle] = lines(touched[0].look)
         view.typingAttributes = attributes
     }
     private func finish(now: Bool) {
@@ -219,6 +226,12 @@ final class RichText: NSObject, NSTextViewDelegate {
     /// Changes the whole of every block the selection touches.
     func edit(_ change: (inout TextLook) -> Void) {
         for i in chosen where blocks.indices.contains(i) { change(&blocks[i].look) }
+        finish(now: true)
+    }
+    /// Every block the selection touches reads this way.
+    func turn(to dir: TextFlow) {
+        let all = parts
+        for i in chosen where all.indices.contains(i) { blocks[i].look = all[i].turned(to: dir) }
         finish(now: true)
     }
     func setKind(_ kind: BlockKind) {

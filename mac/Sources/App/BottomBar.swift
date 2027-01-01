@@ -621,27 +621,7 @@ private struct WordsField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 4) {
-                if tall {
-                    let kinds = Set(text.touched.map(\.kind))
-                    Picker("Kind of paragraph", selection: Binding(get: { kinds.count == 1 ? kinds.first : nil }, set: { if let k = $0 { text.setKind(k) } })) {
-                        if kinds.count != 1 { Text("Mixed").tag(BlockKind?.none) }
-                        Text("Heading 1").tag(BlockKind?.some(.h1))
-                        Text("Heading 2").tag(BlockKind?.some(.h2))
-                        Text("Heading 3").tag(BlockKind?.some(.h3))
-                        Text("Paragraph").tag(BlockKind?.some(.p))
-                    }
-                    .labelsHidden().fixedSize()
-                } else { Text(title) }
-                Spacer(minLength: 0)
-                Toggle(isOn: Binding(get: { text.style.bold }, set: { _ in text.toggleBold() })) { Image(systemName: "bold").frame(width: 14) }
-                    .toggleStyle(.button).accessibilityLabel("Bold").help("Bold (⌘B)")
-                Toggle(isOn: Binding(get: { text.style.italic }, set: { _ in text.toggleItalic() })) { Image(systemName: "italic").frame(width: 14) }
-                    .toggleStyle(.button).accessibilityLabel("Italic").help("Italic (⌘I)")
-                ColorPicker("Color of the selected text", selection: Binding(get: { Color(hex: text.style.color.isEmpty ? text.touched.first?.look.color ?? "#333333" : text.style.color) },
-                                                                            set: { text.setColor($0.hex) }), supportsOpacity: false)
-                    .labelsHidden().help("Color of the selected text")
-            }
+            if !tall { Text(title) }
             RichTextField(text: text, title: title, background: background).frame(height: tall ? 96 : 46)
                 .clipShape(RoundedRectangle(cornerRadius: 6)).floatingBorder(6)
         }
@@ -668,19 +648,19 @@ private struct WordsField: View {
     }
 }
 
-/// Font, size, alignment and direction, each nil when what is selected differs.
-private struct LookRows: View {
+/// What the looks have in common, nil when they differ.
+private func common<V: Hashable>(_ looks: [TextLook], _ path: WritableKeyPath<TextLook, V>, _ change: @escaping ((inout TextLook) -> Void) -> Void) -> Binding<V?> {
+    Binding(get: { Set(looks.map { $0[keyPath: path] }).count == 1 ? looks[0][keyPath: path] : nil }, set: { v in if let v { change { $0[keyPath: path] = v } } })
+}
+
+private struct FontRows: View {
     let looks: [TextLook]
-    let sizes: ClosedRange<Double>
     let change: ((inout TextLook) -> Void) -> Void
     /// The ones this Mac has.
     private static let fonts = FontInfo.all.filter(Fonts.has)
 
-    private func one<V: Hashable>(_ path: WritableKeyPath<TextLook, V>) -> Binding<V?> {
-        Binding(get: { Swift.Set(looks.map { $0[keyPath: path] }).count == 1 ? looks[0][keyPath: path] : nil }, set: { v in if let v { change { $0[keyPath: path] = v } } })
-    }
     var body: some View {
-        let font = one(\.font), size = one(\.size)
+        let font = common(looks, \.font, change)
         Picker("Font", selection: font) {
             if let id = font.wrappedValue, !Self.fonts.contains(where: { $0.id == id }) { Text((FontInfo.named(id)?.name ?? id) + " (missing)").tag(String?.some(id)) }
             if font.wrappedValue == nil { Text("Mixed").tag(String?.none) }
@@ -692,23 +672,129 @@ private struct LookRows: View {
         if let f = font.wrappedValue.flatMap(FontInfo.named), let like = f.like.flatMap(FontInfo.named) {
             Text("Comes with the Mac. Elsewhere it is shown in \(like.name).").font(.callout).foregroundStyle(.secondary)
         }
-        LabeledContent("Size") {
-            NumberBox(title: "Size", value: Binding(get: { size.wrappedValue ?? looks.first?.size ?? 12 }, set: { size.wrappedValue = $0 }), range: sizes, step: 1,
-                      show: { looks.contains { $0.size != looks[0].size } ? "" : "\(mm($0)) pt" }, read: { readMM($0) }, width: 60)
+    }
+}
+private struct SizeBox: View {
+    let looks: [TextLook]
+    let sizes: ClosedRange<Double>
+    let change: ((inout TextLook) -> Void) -> Void
+    var body: some View {
+        NumberBox(title: "Size", value: Binding(get: { looks.first?.size ?? 12 }, set: { v in change { $0.size = v } }), range: sizes, step: 1,
+                  show: { looks.contains { $0.size != looks[0].size } ? "" : "\(mm($0)) pt" }, read: { readMM($0) }, width: 60)
+    }
+}
+private struct KindPicker: View {
+    let text: RichText
+    var body: some View {
+        let kinds = Set(text.touched.map(\.kind))
+        Picker("Kind of paragraph", selection: Binding(get: { kinds.count == 1 ? kinds.first : nil }, set: { if let k = $0 { text.setKind(k) } })) {
+            if kinds.count != 1 { Text("Mixed").tag(BlockKind?.none) }
+            Text("Heading 1").tag(BlockKind?.some(.h1))
+            Text("Heading 2").tag(BlockKind?.some(.h2))
+            Text("Heading 3").tag(BlockKind?.some(.h3))
+            Text("Paragraph").tag(BlockKind?.some(.p))
         }
-        Picker("Align", selection: one(\.align)) {
-            Image(systemName: "text.alignleft").accessibilityLabel("Left").tag(TextAlign?.some(.left))
-            Image(systemName: "text.aligncenter").accessibilityLabel("Center").tag(TextAlign?.some(.center))
-            Image(systemName: "text.alignright").accessibilityLabel("Right").tag(TextAlign?.some(.right))
+        .labelsHidden().fixedSize()
+    }
+}
+
+/// One flat row, as in Letters Designer: color, bold and italic for the selected words, then alignment and direction.
+/// A small triangle marks what opens something; the others act at once.
+private struct StyleRow: View {
+    let text: RichText
+    /// What the alignment and direction are of: the paragraphs the selection touches, or the caption.
+    let parts: [TextPart]
+    let align: (TextAlign) -> Void
+    let turn: (TextFlow) -> Void
+
+    private static let names: [TextAlign: String] = [.left: "Left", .center: "Center", .right: "Right"]
+    private static func icon(_ a: TextAlign) -> String { a == .left ? "text.alignleft" : a == .center ? "text.aligncenter" : "text.alignright" }
+
+    var body: some View {
+        let ink = text.style.color.isEmpty ? parts.first?.look.color ?? "#333333" : text.style.color
+        let aligns = Set(parts.map(\.look.align)), shown = parts.first?.look.align ?? .center
+        let reads = parts.first?.reads ?? .ltr, other: TextFlow = reads == .rtl ? .ltr : .rtl
+        HStack(spacing: 0) {
+            Button { InkPanel.shared.open(ink) { [text] in text.setColor($0) } } label: {
+                VStack(spacing: 1) {
+                    Text("A").font(.system(size: 13, weight: .semibold, design: .serif))
+                    RoundedRectangle(cornerRadius: 1.5).fill(Color(hex: ink)).frame(width: 16, height: 4)
+                        .overlay(RoundedRectangle(cornerRadius: 1.5).strokeBorder(Color.primary.opacity(0.3), lineWidth: 0.5))
+                }
+                .modifier(Flat(on: false))
+            }
+            .buttonStyle(RingedPlainButtonStyle(cornerRadius: 6)).overlay { corner }
+            .accessibilityLabel("Color of the selected text").help("Color of the selected text")
+            rule
+            letter("B", "Bold", "Bold (⌘B)", text.style.bold, .system(size: 14, weight: .bold, design: .serif)) { text.toggleBold() }
+            Spacer(minLength: 0)
+            letter("I", "Italic", "Italic (⌘I)", text.style.italic, .system(size: 14, design: .serif).italic()) { text.toggleItalic() }
+            rule
+            Menu {
+                Picker("Alignment", selection: Binding(get: { aligns.count == 1 ? aligns.first : nil }, set: { if let a = $0 { align(a) } })) {
+                    ForEach(TextAlign.allCases, id: \.self) { a in Label(Self.names[a]!, systemImage: Self.icon(a)).tag(TextAlign?.some(a)) }
+                }
+                .pickerStyle(.inline).labelsHidden()
+            } label: { Image(systemName: Self.icon(shown)) }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().tint(.primary)
+                .frame(width: 34, height: 28).overlay { corner }
+                .accessibilityLabel("Alignment: " + (aligns.count == 1 ? Self.names[shown]! : "Mixed")).help("Alignment")
+            Spacer(minLength: 0)
+            Button { turn(other) } label: {
+                VStack(spacing: 0) {
+                    Image(systemName: "paragraphsign").font(.system(size: 10, weight: .medium))
+                    Image(systemName: reads == .rtl ? "arrow.left" : "arrow.right").font(.system(size: 9, weight: .semibold))
+                }
+                .modifier(Flat(on: false))
+            }
+            .buttonStyle(RingedPlainButtonStyle(cornerRadius: 6))
+            .accessibilityLabel("Direction: " + Self.way(reads)).help("\(Self.way(reads)). Click for \(Self.way(other).lowercased()).")
         }
-        .pickerStyle(.segmented)
-        Picker("Direction", selection: one(\.dir)) {
-            if one(\.dir).wrappedValue == nil { Text("Mixed").tag(TextFlow?.none) }
-            Text("Automatic").tag(TextFlow?.some(.auto))
-            Text("Left to Right").tag(TextFlow?.some(.ltr))
-            Text("Right to Left").tag(TextFlow?.some(.rtl))
+        .onDisappear { InkPanel.shared.close() }
+    }
+    private static func way(_ d: TextFlow) -> String { d == .rtl ? "Right to left" : "Left to right" }
+    private var rule: some View {
+        HStack(spacing: 0) { Spacer(minLength: 0); Rectangle().fill(Color.primary.opacity(0.15)).frame(width: 1, height: 20); Spacer(minLength: 0) }.accessibilityHidden(true)
+    }
+    private var corner: some View {
+        Path { p in p.move(to: CGPoint(x: 31, y: 19)); p.addLine(to: CGPoint(x: 31, y: 24)); p.addLine(to: CGPoint(x: 26, y: 24)); p.closeSubpath() }
+            .fill(Color.primary.opacity(0.6)).frame(width: 34, height: 28).allowsHitTesting(false).accessibilityHidden(true)
+    }
+    private func letter(_ c: String, _ name: String, _ tip: String, _ on: Bool, _ font: Font, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { Text(c).font(font).modifier(Flat(on: on)) }
+            .buttonStyle(RingedPlainButtonStyle(cornerRadius: 6)).accessibilityLabel(name).accessibilityAddTraits(on ? .isSelected : []).help(tip)
+    }
+    private struct Flat: ViewModifier {
+        let on: Bool
+        func body(content: Content) -> some View {
+            content.frame(width: 34, height: 28).foregroundStyle(on ? Color.accentColor : .primary)
+                .background(RoundedRectangle(cornerRadius: 6).fill(on ? Color.accentColor.opacity(0.18) : .clear)).contentShape(Rectangle())
         }
     }
+}
+/// The system's color panel, for the words that are selected.
+@MainActor private final class InkPanel: NSObject {
+    static let shared = InkPanel()
+    private var pick: ((String) -> Void)?
+    func open(_ color: String, _ pick: @escaping (String) -> Void) {
+        let panel = NSColorPanel.shared
+        panel.setTarget(nil)
+        panel.setAction(nil)
+        panel.showsAlpha = false
+        panel.color = RichText.color(color)
+        self.pick = pick
+        panel.setTarget(self)
+        panel.setAction(#selector(picked(_:)))
+        panel.orderFront(nil)
+    }
+    func close() {
+        guard pick != nil else { return }
+        pick = nil
+        NSColorPanel.shared.setTarget(nil)
+        NSColorPanel.shared.setAction(nil)
+        NSColorPanel.shared.close()
+    }
+    @objc private func picked(_ panel: NSColorPanel) { pick?(Color(nsColor: panel.color).hex) }
 }
 
 /// Swap and remove, the same for photos and texts.
@@ -755,9 +841,15 @@ private struct TextPanel: View {
         Form {
             Section {
                 WordsField(document: $document, model: model, id: text.id, title: "Text", parts: text.parts, background: text.fill.isEmpty ? document.collage.settings.color : text.fill, text: rich, tall: true)
-                LookRows(looks: rich.touched.map(\.look), sizes: TextBlock.sizes) { rich.edit($0) }
+                HStack {
+                    KindPicker(text: rich)
+                    Spacer(minLength: 0)
+                    SizeBox(looks: rich.touched.map(\.look), sizes: TextBlock.sizes) { rich.edit($0) }
+                }
+                FontRows(looks: rich.touched.map(\.look)) { rich.edit($0) }
+                StyleRow(text: rich, parts: rich.touched, align: { a in rich.edit { $0.align = a } }, turn: { rich.turn(to: $0) })
             } footer: {
-                Text("Font, size, alignment and direction are for the paragraphs you select.").font(.callout).foregroundStyle(.secondary)
+                Text("Color, bold and italic are for the words you select, the rest for whole paragraphs.").font(.callout).foregroundStyle(.secondary)
             }
             Section {
                 Picker("If it doesn’t fit", selection: bind(\.fit)) {
@@ -820,13 +912,17 @@ private struct PhotoPanel: View {
             Section {
                 let shared = document.collage.settings.captions, look = photo.caption.look ?? shared
                 WordsField(document: $document, model: model, id: photo.id, title: "Caption", parts: [TextPart(look: look, runs: photo.caption.runs)], background: document.collage.settings.color, text: rich)
+                let part = TextPart(look: look, runs: rich.touched.first?.runs ?? photo.caption.runs)
+                StyleRow(text: rich, parts: [part], align: { a in edit { $0.align = a } }, turn: { to in edit { $0 = part.turned(to: to) } })
+                if photo.caption.look == nil { Text("Alignment and direction are for all captions.").font(.callout).foregroundStyle(.secondary) }
                 if !(rich.touched.first?.runs ?? photo.caption.runs).isEmpty || !photo.caption.isEmpty {
                     DisclosureGroup("Caption style", isExpanded: $model.captionStyle) {
                         Toggle("Different style for this caption", isOn: Binding(get: { photo.caption.look != nil }, set: { on in
                             model.endTyping(saveTo: $document)
                             document.collage.update(photo.id, photo: { $0.caption.look = on ? shared : nil })
                         }))
-                        LookRows(looks: [look], sizes: TextBlock.captionSizes, change: edit)
+                        FontRows(looks: [look], change: edit)
+                        LabeledContent("Size") { SizeBox(looks: [look], sizes: TextBlock.captionSizes, change: edit) }
                         ColorPicker("Color", selection: Binding(get: { Color(hex: look.color) }, set: { c in edit { $0.color = c.hex } }), supportsOpacity: false)
                         Text(photo.caption.look == nil ? "All captions look like this." : "Only this caption looks like this.").font(.callout).foregroundStyle(.secondary)
                     }

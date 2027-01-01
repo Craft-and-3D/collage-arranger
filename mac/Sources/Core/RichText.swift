@@ -34,6 +34,15 @@ struct TextPart: Equatable, Sendable {
     var look = TextLook()
     var runs: [TextRun] = []
     var words: String { runs.map(\.text).joined() }
+    /// Left to right or right to left: as chosen, or by the first letter.
+    var reads: TextFlow { look.dir != .auto ? look.dir : TextSetter.isRTL(words.unicodeScalars) ? .rtl : .ltr }
+    /// The look when it reads the other way: left and right change sides.
+    func turned(to dir: TextFlow) -> TextLook {
+        var l = look
+        if reads != dir { l.align = l.align == .left ? .right : l.align == .right ? .left : .center }
+        l.dir = dir
+        return l
+    }
 }
 struct Caption: Equatable, Sendable {
     var runs: [TextRun] = []

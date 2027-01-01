@@ -38,5 +38,7 @@ shot caption "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SELECT=${PHOTO_ITEM:-9}
 shot dark "$ALBUM" COLLAGE_APPEARANCE=dark COLLAGE_SHEET=2 COLLAGE_OPEN_PANEL=layout
 WORDS=/tmp/Languages.collage; python3 "$HERE/../tools/make-languages.py" $WORDS
 shot languages "$WORDS" COLLAGE_APPEARANCE=light
+WAYS=/tmp/Directions.collage; python3 "$HERE/../tools/make-directions.py" $WAYS
+shot text-rtl "$WAYS" COLLAGE_APPEARANCE=light COLLAGE_SELECT=6
 shot sheet "$DOC" COLLAGE_APPEARANCE=light COLLAGE_OPEN_PANEL=sheet
 ls -la "$OUT"

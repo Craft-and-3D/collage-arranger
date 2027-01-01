@@ -359,6 +359,11 @@ for (what, bad) in [
 ] { throwsError("SVG with \(what)") { _ = try PhotoReader.read(Data(bad.utf8), name: "x") } }
 
 throwsError("text as a photo") { _ = try PhotoReader.read(Data("not a photo at all".utf8), name: "x") }
+// Turning a paragraph around takes its alignment along, and center stays.
+let hebrew = TextPart(look: TextLook(align: .right), runs: [TextRun(text: "2026 קיץ")])
+check(hebrew.reads == .rtl && TextPart(runs: [TextRun(text: "a קיץ")]).reads == .ltr && TextPart().reads == .ltr, "which way it reads")
+check(hebrew.turned(to: .ltr) == TextLook(align: .left, dir: .ltr) && hebrew.turned(to: .rtl) == TextLook(align: .right, dir: .rtl), "turned around")
+check(TextPart(runs: hebrew.runs).turned(to: .ltr) == TextLook(dir: .ltr), "center stays")
 // The order of a line's characters, in one style and with a style of its own for every other character.
 struct Order: Decodable { struct Line: Decodable { var text: String, rtl: Bool, drawn: String }; var lines: [Line] }
 for c in try JSONDecoder().decode(Order.self, from: Data(contentsOf: root.appendingPathComponent("fixtures/text-order.json"))).lines {
