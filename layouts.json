@@ -1,0 +1,14 @@
+[
+  { "id": "one", "name": "One", "areas": ["a"] },
+  { "id": "two-columns", "name": "Two side by side", "areas": ["a b"] },
+  { "id": "two-rows", "name": "Two stacked", "areas": ["a", "b"] },
+  { "id": "strip-below", "name": "Large with a strip below", "areas": ["a", "a", "a", "a", "b"] },
+  { "id": "large-two-below", "name": "Large with two below", "areas": ["a a", "a a", "b c"] },
+  { "id": "large-two-beside", "name": "Large with two beside", "areas": ["a a b", "a a c"] },
+  { "id": "large-three-below", "name": "Large with three below", "areas": ["a a a", "a a a", "b c d"] },
+  { "id": "tall-three-beside", "name": "Tall with three beside", "areas": ["a a b", "a a c", "a a d"] },
+  { "id": "title-four", "name": "Title over four", "areas": ["a a", "b c", "b c", "d e", "d e"] },
+  { "id": "pinwheel", "name": "Pinwheel", "areas": ["a a b", "c d b", "c e e"] },
+  { "id": "wide-middle", "name": "Wide in the middle", "areas": ["a b", "c c", "c c", "d e"] },
+  { "id": "corner", "name": "Large in the corner", "areas": ["a a b", "a a c", "d e f"] }
+]
