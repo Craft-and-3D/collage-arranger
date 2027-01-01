@@ -129,7 +129,7 @@ MainActor.assumeIsolated {
     let t = RichText(split: true, most: 60)
     var last: [TextPart] = []
     t.changed = { parts, _ in last = parts }
-    func type(_ s: String) { t.view.insertText(s, replacementRange: t.view.selectedRange()) }
+    @MainActor func type(_ s: String) { t.view.insertText(s, replacementRange: t.view.selectedRange()) }
     func see() -> [String] { last.map { p in "\(p.kind.rawValue)\(Int(p.look.size)) " + p.runs.map { $0.text + ($0.style.bold ? "*" : "") + ($0.style.italic ? "/" : "") + $0.style.color }.joined(separator: "|") } }
     t.load([TextPart()], selectAll: true)
     t.setKind(.h1)

@@ -335,9 +335,8 @@ extension ProjectFile.Entry {
         switch caption {
         case nil: return Caption()
         case .plain(let s): return Caption(s)
-        case .rich(let runs, var look):
-            look?.color = look!.color.lowercased()
-            return Caption(runs: ProjectFile.runs(runs), look: look)
+        case .rich(let runs, let look):
+            return Caption(runs: ProjectFile.runs(runs), look: look.map { var l = $0; l.color = l.color.lowercased(); return l })
         }
     }
 }
