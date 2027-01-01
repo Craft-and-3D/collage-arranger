@@ -16,9 +16,7 @@ Lengths are millimeters, measured from the top left of the sheet. Font sizes are
 | `paper.gap` | 0 to 10 | 2 |
 | `paper.margin` | 0 to 20 | 6 |
 | `paper.color` | `#rrggbb` | `#ffffff` |
-| `captions.font` | `sans`, `serif`, `hand` (§5) | `sans` |
-| `captions.size` | 5 to 36 | 9 |
-| `captions.color` | `#rrggbb` | `#333333` |
+| `captions` | how captions look: `font`, `size` (5 to 36), `align`, `dir`, `color` (§5) | `open-sans`, 9, `center`, `auto`, `#333333` |
 
 A **layout** is one of:
 
@@ -32,8 +30,8 @@ A **layout** is one of:
 
 An **item** is a photo or a text block.
 
-- A photo has its shape `r` (width ÷ height as shown, after its EXIF orientation), its crop `zoom` (1 to 4, default 1), `x` and `y` (0 to 1, default 0.5), a `caption` (up to 300 characters, default none), and `frame` (§6).
-- A text block has `text` (up to 5,000 characters), `font` (`sans`), `bold` (false), `size` (6 to 200, default 18), `align` (`left`, `center` or `right`, default `center`), `color` (`#333333`) and `fill` (`#rrggbb`, or empty for none, the default). For layout its shape is `r` = 1.5. A text block with no text keeps its place empty.
+- A photo has its shape `r` (width ÷ height as shown, after its EXIF orientation), its crop `zoom` (1 to 4, default 1), `x` and `y` (0 to 1, default 0.5), a `caption` (up to 1,000 characters, default none), which looks as `captions` says or has a look of its own, and `frame` (§6).
+- A text block has 1 to 50 `blocks` of text (§5, up to 5,000 characters together), `fit` (`shrink` or `cut`) and `fill` (`#rrggbb`, or empty for none, the default). For layout its shape is `r` = 1.5. A text block with no text keeps its place empty.
 
 ## 2. Sheets
 
@@ -102,10 +100,10 @@ where `page` counts from 0, lengths are `floor(mm × 100 + 0.5)` with the orient
 
 A photo with a caption gives up the bottom of its box. In a box `w` wide and `h` high:
 
-1. Break the caption (§5) to width `w`, in the caption font, regular, at the caption size. It needs 1.5 mm + 1.3 × size for each line.
+1. Break the caption (§5) to width `w` at its own size. It needs 1.5 mm + 1.3 × size for each line.
 2. Captioned photos on the sheet whose boxes have the same top and height (within 0.01 mm) all take the largest need among them, so their captions line up, as with CSS `subgrid`.
 3. The caption takes that, but never more than 0.4 × `h`. The photo's box is what is left above it. In `lanes` the photo's box also narrows to `its new height × r`, centered, so the photo stays whole.
-4. The caption's own box is the bottom part less 1.5 mm at its top. Its text is fitted to that box (§5), centered across, and starts at the top.
+4. The caption's own box is the bottom part less 1.5 mm at its top. Its text is fitted to that box (§5) with `shrink`, and starts at the top.
 
 ## 4. Crop
 
@@ -113,17 +111,30 @@ A photo covers its box. Its full drawn size is `W = max(w, h × r) × zoom`, `H 
 
 ## 5. Text
 
-The fonts are the files in `fonts/`: `sans` = Heebo, `serif` = Frank Ruhl Libre, `hand` = Amatic SC, each in Regular and Bold. Both apps carry them, so lines break the same everywhere.
+**A block** of text has
 
-**Width** of a run = the sum of its characters' advances in the font (`hmtx`), with no kerning and no ligatures. A character is a Unicode code point. One that the font doesn't have counts as 1 em, and is drawn with a system font.
+- `kind`: `h1`, `h2`, `h3` or `p`. It says what the block is (the HTML export uses those elements); it doesn't change how it looks.
+- `font`, `size` (6 to 200 points), `align` (`left`, `center`, `right`), `dir` (`auto`, `ltr`, `rtl`), `color`: one of each for the whole block.
+- `runs`, up to 200: pieces of `text`, each `bold` or not, `italic` or not, and with a `color` of its own or the block's. A line end in the text starts a new line in the same block.
 
-**Breaking** to a width: turn `\r\n` and `\r` into `\n` and tabs into spaces. Each `\n` ends a paragraph; an empty paragraph is an empty line. In a paragraph, words are what stands between spaces; runs of spaces count as one, and spaces at the ends are dropped. Put words on a line while it fits (within 0.001 mm), then start the next. A word wider than a whole line starts on a line of its own, is broken before the first character that doesn't fit (a line has at least one character), and what is left goes on as a word.
+A caption is one block without a `kind`.
 
-**Fitting** to a box `w` × `h`: use the largest of `size`, `size − 0.5`, `size − 1`, … that is at least 4 and whose lines, at 1.3 × size each, are no higher than `h`; when none is, use 4 and leave out the lines that don't fit, but not the first.
+**Fonts.** `fonts.json` lists them. Those under `fonts` are open Google fonts whose files are in `fonts/` (`file` + `-Regular`, `-Bold` and, with `italics`, `-Italic` and `-BoldItalic`). Both apps carry them, so lines break the same everywhere. Those under `mac` come with macOS, and only the Mac app uses them; everywhere else the font named by `like` takes their place, the project keeps the choice, and the app says so. They are never put in the HTML export, which names the Mac font and carries the one `like` it. Italic in a font without italics is the upright slanted by 0.2.
 
-**Drawing**: lines are 1.3 × size apart. The baseline is 0.35 × size below the middle of its line. Each line runs in the direction of its first strong character, and is aligned left, center or right whatever its direction.
+**Width** of a run = the sum of its characters' advances in the font (`hmtx`), with no kerning and no ligatures. A character is a Unicode code point. One that the font doesn't have comes from the `fallback` font of its `group`, in the same style. One that isn't there either counts as 1 em, and is drawn with a system font. Arabic and the scripts of India need their letters joined, so they are always drawn that way.
 
-A text block's text is fitted to its box less padding on each side: the smallest of 3 mm, `w / 10` and `h / 10`. The lines together are centered in the box's height. `fill` colors the whole box. Nothing is drawn outside the box.
+**Breaking** to a width: turn `\r\n` and `\r` into `\n` and tabs into spaces. Each `\n` ends a paragraph; an empty paragraph is an empty line. In a paragraph, words are what stands between spaces; runs of spaces count as one (the first), and spaces at the ends are dropped. A style can change inside a word without ending it. Put words on a line while it fits (within 0.001 mm), then start the next. A word wider than a whole line starts on a line of its own, is broken before the first character that doesn't fit (a line has at least one character), and what is left goes on as a word.
+
+**Placing**: in each block lines are 1.3 × its size apart, and the baseline is 0.35 × size below the middle of its line. Before every block but the first there is a space of 0.5 × its size. Lines are aligned left, center or right whatever their direction. With `dir` `auto` every line of a paragraph runs in the direction of the paragraph's first letter.
+
+**Fitting** to a box `w` × `h`. Text never leaves its box. Let `S` be the largest size among the blocks.
+
+- `shrink`: use the largest `s` of `S`, `S − 0.5`, `S − 1`, … that is at least 4 and whose lines fit in `h` (within 0.001 mm), with every block's size times `s / S`. When none fits, use the smallest and cut.
+- `cut`: use the sizes as they are and cut.
+
+To cut, leave out the first line that ends below the box and all after it, but never the first line.
+
+**A text block** is fitted to its place less padding on each side: the smallest of 3 mm, `w / 10` and `h / 10`. The lines together are centered in the height. `fill` colors the whole box. Nothing is drawn outside the box.
 
 ## 6. SVG and animated images
 
@@ -142,16 +153,18 @@ A `.collage` file is a ZIP with `project.json` and the original photos in `photo
   "alternating": [ { "every": 2, "layout": { "mode": "places", "places": "one" } } ],
   "sheets": { "3": { "mode": "grid", "perPage": 4, "strips": 2 } },
   "paper": { "width": 210, "height": 297, "landscape": false, "gap": 2, "margin": 6, "color": "#ffffff" },
-  "captions": { "font": "sans", "size": 9, "color": "#333333" },
+  "captions": { "font": "open-sans", "size": 9, "align": "center", "dir": "auto", "color": "#333333" },
   "items": [
-    { "type": "photo", "file": "photos/0001.jpg", "name": "Beach.jpg", "zoom": 1, "x": 0.5, "y": 0.5, "caption": "The beach", "frame": 0 },
-    { "type": "text", "text": "Summer", "font": "hand", "bold": true, "size": 48, "align": "center", "color": "#333333", "fill": "" }
+    { "type": "photo", "file": "photos/0001.jpg", "name": "Beach.jpg", "zoom": 1, "x": 0.5, "y": 0.5, "frame": 0,
+      "caption": { "runs": [ { "text": "The " }, { "text": "beach", "bold": true } ], "style": { "font": "rubik", "size": 11, "align": "left", "dir": "auto", "color": "#333333" } } },
+    { "type": "text", "fit": "shrink", "fill": "", "blocks": [
+      { "kind": "h1", "font": "amatic-sc", "size": 48, "align": "center", "dir": "auto", "color": "#333333", "runs": [ { "text": "Summer", "bold": true } ] } ] }
   ],
   "dividers": { "1|masonry|9|0|21000|29700|200|600|15000": { "band1": 4.5 } }
 }
 ```
 
-`caption` and `frame` may be left out. Everything else above is required, except `alternating`, `sheets` and `dividers`.
+`caption` and `frame` may be left out. A caption without styles can be just its text, `"caption": "The beach"`; `style` is there when it has a look of its own. In a run `bold`, `italic` and `color` may be left out. Everything else above is required, except `alternating`, `sheets` and `dividers`.
 
 **Version 1** files have only a `layout`, `masonry` or `justified`, and `photos` (version 2's photos without `type`) in place of `items`. They always open. A writer uses version 1 when the collage needs nothing newer: one `masonry` or `justified` layout, nothing in `alternating` or `sheets`, only photos, no captions or stills other than 0, no SVG, and the default caption style. So older copies of the app open what they can show.
 
@@ -160,11 +173,13 @@ A `.collage` file is a ZIP with `project.json` and the original photos in `photo
 1. `layout` = the first. With `k` of 2 or more, `alternating` = the last one, with `every` = `k`.
 2. Work out the sheets as they were, with the file's items. Each sheet without its own layout whose `n mod k` is from 1 to `k − 2` gets `layouts[n mod k]` as its own (`n` up to 499).
 
+They also have text with one style: `text`, `font`, `bold`, `size`, `align` and `color` in place of `blocks` and `fit`. That is one `p` block with one run, and `shrink`. Their fonts are `sans` (`heebo`), `serif` (`frank-ruhl-libre`) and `hand` (`amatic-sc`), and their `captions` have only `font`, `size` and `color`, with `center` and `auto`.
+
 Readers treat the file as untrusted: at most 500 items, 1 GB in all, 100 MB and 100 megapixels a photo, 5 MB of JSON, `sheets` only for 0 to 499. Photo paths must match `photos/` + letters, digits, `.`, `-`, `_`. Checksums must match. Values outside §1, an unknown `mode`, `type`, `font` or `places`, and text that is too long are refused. Offsets must be finite, within ±1,000. Unknown keys are ignored; another `version` is refused.
 
 ## 8. Output
 
-- **PDF**: one page per sheet at the exact paper size. Every photo is its own image object inside its own clipping path, uncropped, so design apps can edit the crop. A JPEG is embedded as is, without its metadata (camera, place), with its color profile. Nothing is resampled unless a dpi is chosen. Text is real text with its font embedded. An SVG is drawn as vectors where the app can, else as a picture at 600 dpi.
+- **PDF**: one page per sheet at the exact paper size. Every photo is its own image object inside its own clipping path, uncropped, so design apps can edit the crop. A JPEG is embedded as is, without its metadata (camera, place), with its color profile. Nothing is resampled unless a dpi is chosen. Text is real text with its font embedded, colors and styles included. An SVG is drawn as vectors where the app can, else as a picture at 600 dpi.
 - **Image**: one PNG or JPEG per sheet at the chosen dpi.
-- **HTML**: one file that needs no other file or network, and prints at the paper size. Sheets are laid out with CSS grid (`lanes` with `display: grid-lanes` where the browser has it), text is real text, SVGs stay SVG and animations play, except for readers who ask for less motion.
+- **HTML**: one file that needs no other file or network, and prints at the paper size. Sheets are laid out with CSS grid (`lanes` with `display: grid-lanes` where the browser has it), text is real text in `h1`, `h2`, `h3`, `p` and `figcaption`, SVGs stay SVG and animations play, except for readers who ask for less motion.
 - **AF and AI**: only Affinity and Illustrator write these. Collage Arranger gives them the PDF above and never names another format `.af` or `.ai`.

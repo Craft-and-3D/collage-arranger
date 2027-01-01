@@ -1,0 +1,218 @@
+{
+ "fallback": {
+  "sans": "open-sans",
+  "serif": "tinos",
+  "mono": "cousine",
+  "hand": "amatic-sc"
+ },
+ "fonts": [
+  {
+   "id": "open-sans",
+   "name": "Open Sans",
+   "group": "sans",
+   "file": "OpenSans",
+   "italics": true,
+   "credit": "Copyright 2020 The Open Sans Project Authors (https://github.com/googlefonts/opensans)"
+  },
+  {
+   "id": "rubik",
+   "name": "Rubik",
+   "group": "sans",
+   "file": "Rubik",
+   "italics": true,
+   "credit": "Copyright 2015 The Rubik Project Authors (https://github.com/googlefonts/rubik)"
+  },
+  {
+   "id": "heebo",
+   "name": "Heebo",
+   "group": "sans",
+   "file": "Heebo",
+   "italics": false,
+   "credit": "Copyright 2014 The Heebo Project Authors (https://github.com/OdedEzer/heebo)"
+  },
+  {
+   "id": "roboto",
+   "name": "Roboto",
+   "group": "sans",
+   "file": "Roboto",
+   "italics": true,
+   "credit": "Copyright 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-classic)"
+  },
+  {
+   "id": "inter",
+   "name": "Inter",
+   "group": "sans",
+   "file": "Inter",
+   "italics": true,
+   "credit": "Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)"
+  },
+  {
+   "id": "montserrat",
+   "name": "Montserrat",
+   "group": "sans",
+   "file": "Montserrat",
+   "italics": true,
+   "credit": "Copyright 2011 The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat)"
+  },
+  {
+   "id": "poppins",
+   "name": "Poppins",
+   "group": "sans",
+   "file": "Poppins",
+   "italics": true,
+   "credit": "Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)"
+  },
+  {
+   "id": "nunito",
+   "name": "Nunito",
+   "group": "sans",
+   "file": "Nunito",
+   "italics": true,
+   "credit": "Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)"
+  },
+  {
+   "id": "arimo",
+   "name": "Arimo",
+   "group": "sans",
+   "file": "Arimo",
+   "italics": true,
+   "credit": "Copyright 2020 The Arimo Project Authors (https://github.com/googlefonts/arimo)"
+  },
+  {
+   "id": "oswald",
+   "name": "Oswald",
+   "group": "sans",
+   "file": "Oswald",
+   "italics": false,
+   "credit": "Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont)"
+  },
+  {
+   "id": "frank-ruhl-libre",
+   "name": "Frank Ruhl Libre",
+   "group": "serif",
+   "file": "FrankRuhlLibre",
+   "italics": false,
+   "credit": "Copyright 2015 The Frank Ruhl Libre Project Authors (https://github.com/fontef/frankruhllibre)"
+  },
+  {
+   "id": "tinos",
+   "name": "Tinos",
+   "group": "serif",
+   "file": "Tinos",
+   "italics": true,
+   "credit": "Copyright 2026 The Tinos Project Authors (https://github.com/googlefonts/tinos)"
+  },
+  {
+   "id": "eb-garamond",
+   "name": "EB Garamond",
+   "group": "serif",
+   "file": "EBGaramond",
+   "italics": true,
+   "credit": "Copyright 2017 The EB Garamond Project Authors (https://github.com/octaviopardo/EBGaramond12)"
+  },
+  {
+   "id": "playfair",
+   "name": "Playfair",
+   "group": "serif",
+   "file": "Playfair",
+   "italics": true,
+   "credit": "Copyright 2005 The Playfair Project Authors (https://github.com/clauseggers/Playfair)"
+  },
+  {
+   "id": "cousine",
+   "name": "Cousine",
+   "group": "mono",
+   "file": "Cousine",
+   "italics": true,
+   "credit": "Copyright 2026 The Cousine Project Authors (https://github.com/googlefonts/cousine)"
+  },
+  {
+   "id": "amatic-sc",
+   "name": "Amatic SC",
+   "group": "hand",
+   "file": "AmaticSC",
+   "italics": false,
+   "credit": "Copyright 2015 The Amatic SC Project Authors (https://github.com/googlefonts/AmaticSC)"
+  },
+  {
+   "id": "caveat",
+   "name": "Caveat",
+   "group": "hand",
+   "file": "Caveat",
+   "italics": false,
+   "credit": "Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)"
+  }
+ ],
+ "mac": [
+  {
+   "id": "mac-helvetica-neue",
+   "name": "Helvetica Neue",
+   "like": "arimo"
+  },
+  {
+   "id": "mac-arial",
+   "name": "Arial",
+   "like": "arimo"
+  },
+  {
+   "id": "mac-avenir-next",
+   "name": "Avenir Next",
+   "like": "nunito"
+  },
+  {
+   "id": "mac-futura",
+   "name": "Futura",
+   "like": "poppins"
+  },
+  {
+   "id": "mac-gill-sans",
+   "name": "Gill Sans",
+   "like": "open-sans"
+  },
+  {
+   "id": "mac-optima",
+   "name": "Optima",
+   "like": "open-sans"
+  },
+  {
+   "id": "mac-times-new-roman",
+   "name": "Times New Roman",
+   "like": "tinos"
+  },
+  {
+   "id": "mac-georgia",
+   "name": "Georgia",
+   "like": "tinos"
+  },
+  {
+   "id": "mac-baskerville",
+   "name": "Baskerville",
+   "like": "eb-garamond"
+  },
+  {
+   "id": "mac-palatino",
+   "name": "Palatino",
+   "like": "eb-garamond"
+  },
+  {
+   "id": "mac-didot",
+   "name": "Didot",
+   "like": "playfair"
+  },
+  {
+   "id": "mac-american-typewriter",
+   "name": "American Typewriter",
+   "like": "cousine"
+  },
+  {
+   "id": "mac-courier-new",
+   "name": "Courier New",
+   "like": "cousine"
+  },
+  {
+   "id": "mac-marker-felt",
+   "name": "Marker Felt",
+   "like": "caveat"
+  }
+ ]
+}

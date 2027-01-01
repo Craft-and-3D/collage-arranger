@@ -78,45 +78,78 @@ def key(l, page, w, h, gap, m, rs):
     return "|".join(map(str, [page, mode, capacity(l), l.get("strips", 0), *(fl(v*100+0.5) for v in (w, h, gap, m)), *(fl(r*10000+0.5) for r in rs)]))
 
 # --- §5 ---
-FILES = {"sans": "Heebo", "serif": "FrankRuhlLibre", "hand": "AmaticSC"}
-fonts = {}
-def em(font, bold, ch):
-    f = fonts.setdefault((font, bold), TTFont(f"{ROOT}/fonts/{FILES[font]}-{'Bold' if bold else 'Regular'}.ttf"))
-    g = f.getBestCmap().get(ord(ch))
-    return f["hmtx"][g][0] / f["head"].unitsPerEm if g else 1
-def breaks(text, font, bold, size, w):
-    wide = lambda s: sum(em(font, bold, c) for c in s) * size * MM
-    out = []
-    for para in text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ").split("\n"):
-        line = ""
-        for word in (x for x in para.split(" ") if x):
-            if line and wide(line + " " + word) <= w + 0.001: line += " " + word; continue
-            if line: out.append(line)
+J = json.load(open(f"{ROOT}/fonts.json")); FONTS = {f["id"]: f for f in J["fonts"]}
+for m in J["mac"]: FONTS[m["id"]] = FONTS[m["like"]]
+files = {}
+def face(font, bold, italic):
+    f = FONTS[font]; italic = italic and f["italics"]
+    name = f["file"] + ("-BoldItalic" if bold and italic else "-Bold" if bold else "-Italic" if italic else "-Regular")
+    if name not in files:
+        t = TTFont(f"{ROOT}/fonts/{name}.ttf"); files[name] = (t.getBestCmap(), t["hmtx"], t["head"].unitsPerEm)
+    return files[name]
+def em(font, bold, italic, ch):
+    for f in (font, J["fallback"][FONTS[font]["group"]]):
+        cmap, hmtx, units = face(f, bold, italic)
+        if ord(ch) in cmap: return hmtx[cmap[ord(ch)]][0] / units
+    return 1
+strong_rtl = lambda c: 0x590 <= ord(c) <= 0x8ff or 0xfb1d <= ord(c) <= 0xfdff or 0xfe70 <= ord(c) <= 0xfeff
+def breaks(b, size, w):
+    """[(text, width, right to left)] of one block."""
+    chars = [(c, em(b["font"], r.get("bold", False), r.get("italic", False), c) * size * MM) for r in b["runs"] for c in r["text"].replace("\t", " ")]
+    text = "".join(c for c, _ in chars).replace("\r\n", "\x00\n").replace("\r", "\n")
+    chars = [(c, x) for c, (_, x) in zip(text, chars) if c != "\x00"]
+    paras = [[]]
+    for c in chars: paras.append([]) if c[0] == "\n" else paras[-1].append(c)
+    out = []; wide = lambda s: sum(x for _, x in s); put = lambda s, r: out.append(("".join(c for c, _ in s), wide(s), r))
+    for para in paras:
+        letters = [c for c, _ in para if c.isalpha()]
+        rtl = b["dir"] == "rtl" or b["dir"] == "auto" and bool(letters) and strong_rtl(letters[0])
+        words, space = [], None      # (the first space before it, the word)
+        for c in para:
+            if c[0] == " ": space = space or c; continue
+            if not words or space: words.append([space, []]); space = None
+            words[-1][1].append(c)
+        line = []
+        for sp, word in words:
+            if line and wide(line) + sp[1] + wide(word) <= w + 0.001: line = line + [sp] + word; continue
+            if line: put(line, rtl)
             while wide(word) > w + 0.001 and len(word) > 1:
                 n = 1
                 while n < len(word) and wide(word[:n+1]) <= w + 0.001: n += 1
                 if n == len(word): break
-                out.append(word[:n]); word = word[n:]
+                put(word[:n], rtl); word = word[n:]
             line = word
-        out.append(line)
+        put(line, rtl)
     return out
-def fit(text, font, bold, size, w, h):
-    s = size
-    while s >= 4:
-        lines = breaks(text, font, bold, s, w)
-        if len(lines)*1.3*s*MM <= h + 0.001: return s, lines
-        s -= 0.5
-    lines = breaks(text, font, bold, 4, w)
-    return 4, lines[:max(1, fl((h + 0.001)/(1.3*4*MM)))]
-def caption_boxes(bx, caps, rs, style, lanes):
-    need = {i: 1.5 + 1.3*style["size"]*MM*len(breaks(c, style["font"], False, style["size"], bx[i][2])) for i, c in enumerate(caps) if c}
+def setting(blocks, fit, w, h, top=False):
+    """Every line that is drawn, from the top left of a w by h box."""
+    big = max(b["size"] for b in blocks)
+    def at(s):
+        q = s / big; y, out = 0, []
+        for i, b in enumerate(blocks):
+            z = b["size"] * q * MM
+            if i: y += 0.5 * z
+            for text, width, rtl in breaks(b, b["size"] * q, w):
+                out.append({"block": i, "text": text, "rtl": rtl, "x": (w - width) * {"left": 0, "center": .5, "right": 1}[b["align"]], "y": y + 0.65*z + 0.35*z, "w": width, "end": y + 1.3*z}); y += 1.3 * z
+        return out
+    s = big; lines = at(s)
+    if fit == "shrink":
+        while lines[-1]["end"] > h + 0.001 and s - 0.5 >= 4: s -= 0.5; lines = at(s)
+    kept = []
+    for l in lines:
+        if kept and l["end"] > h + 0.001: break
+        kept.append(l)
+    down = 0 if top else (h - kept[-1]["end"]) / 2
+    return {"scale": s / big, "cut": len(kept) < len(lines), "lines": [{k: v + down if k == "y" else v for k, v in l.items() if k != "end"} for l in kept]}
+def caption_boxes(bx, caps, rs, shared, lanes):
+    made = [c and {**shared, **c.get("style", {}), "runs": c["runs"]} if not isinstance(c, str) else c and {**shared, "runs": [{"text": c}]} for c in caps]
+    need = {i: 1.5 + 1.3*b["size"]*MM*len(breaks(b, b["size"], bx[i][2])) for i, b in enumerate(made) if b}
     out = []
     for i, (x, y, w, h) in enumerate(bx):
         if i not in need: out.append({"box": [x, y, w, h]}); continue
         mates = [need[j] for j in need if abs(bx[j][1]-y) <= 0.01 and abs(bx[j][3]-h) <= 0.01]
         c = min(max(mates), 0.4*h); ph = h - c; pw = ph*rs[i] if lanes else w
-        s, lines = fit(caps[i], style["font"], False, style["size"], w, c - 1.5)
-        out.append({"box": [x+(w-pw)/2, y, pw, ph], "caption": [x, y+ph+1.5, w, c-1.5], "size": s, "lines": lines})
+        out.append({"box": [x+(w-pw)/2, y, pw, ph], "caption": [x, y+ph+1.5, w, c-1.5], "text": setting([made[i]], "shrink", w, c - 1.5, True)})
     return out
 
 r4 = lambda v: [r4(x) for x in v] if isinstance(v, list) else ({k: r4(x) for k, x in v.items()} if isinstance(v, dict) else round(v, 4) if isinstance(v, float) else v)
@@ -152,24 +185,49 @@ flows = [{"layout": L, "alternating": A, "sheets": S, "items": n, "ranges": (R :
   (pl("one"), [alt(2, pl("corner"))], {"1": pl("two-rows"), "7": pl("one")}, 20), (pl("one"), [alt(100, flow("grid", 5))], {}, 110), (pl("one"), [], {"0": flow("masonry", 5)}, 5)]]
 long = "A quiet morning by the lake, before anyone else was awake.  We made coffee and watched the fog lift."
 heb = "בוקר שקט ליד האגם, לפני שמישהו התעורר. הכנו קפה וצפינו בערפל"
+block = lambda runs, font="open-sans", size=18, align="center", dir="auto", kind="p", color="#333333": {"kind": kind, "font": font, "size": size, "align": align, "dir": dir, "color": color, "runs": [{"text": runs}] if isinstance(runs, str) else runs}
+B, I = {"bold": True}, {"italic": True}
 texts = []
-for t, f, b, s, w, h in [("Summer", "hand", True, 48, 90, 60), (long, "serif", False, 12, 60, 60), (long, "sans", True, 30, 60, 40), (heb, "sans", False, 14, 50, 60), (heb, "hand", True, 40, 50, 30),
-  ("One\r\n\r\n  Two\tthree  \n", "sans", False, 20, 100, 100), ("Donaudampfschifffahrtsgesellschaft ja", "serif", True, 24, 40, 80), ("W", "sans", True, 200, 10, 10), (long, "sans", False, 6, 10, 5), ("Hi 😀 你好", "sans", False, 20, 22, 50), ("", "sans", False, 18, 50, 50)]:
-    fs, lines = fit(t, f, b, s, w, h); texts.append({"text": t, "font": f, "bold": b, "size": s, "width": w, "height": h, "fitted": fs, "lines": lines})
+def words(name, blocks, w, h, fit="shrink"): texts.append({"name": name, "blocks": blocks, "fit": fit, "width": w, "height": h, **r4(setting(blocks, fit, w, h))})
+words("one word", [block([{"text": "Summer", **B}], "amatic-sc", 48)], 90, 60)
+words("a paragraph", [block(long, "frank-ruhl-libre", 12, "left")], 60, 60)
+words("shrinks", [block([{"text": long, **B}], "heebo", 30)], 60, 40)
+words("cut instead", [block([{"text": long, **B}], "heebo", 30)], 60, 40, "cut")
+words("Hebrew", [block(heb, "heebo", 14)], 50, 60)
+words("Hebrew, shrinks", [block([{"text": heb, **B}], "amatic-sc", 40, "right")], 50, 30)
+words("line ends, tabs and runs of spaces", [block("One\r\n\r\n  Two\tthree  \n", size=20)], 100, 100)
+words("a word wider than the box", [block([{"text": "Donaudampfschifffahrtsgesellschaft ja", **B}], "tinos", 24)], 40, 80)
+words("a letter wider than the box", [block([{"text": "W", **B}], "inter", 200)], 10, 10)
+words("too much for the smallest size", [block(long, "poppins", 6)], 10, 5)
+words("characters no font has", [block("Hi 😀 你好", size=20)], 22, 50)
+words("nothing", [block([])], 50, 50)
+words("styles inside a paragraph", [block([{"text": "A "}, {"text": "quiet mor", **B}, {"text": "ning, ", **I, "color": "#c03020"}, {"text": "before", **B, **I}, {"text": " anyone else was awake."}], "roboto", 16, "left")], 50, 60)
+words("italic where the font has none", [block([{"text": "Slanted", **I}, {"text": " and bold", **I, **B}], "oswald", 20)], 60, 30)
+words("letters from the fallback font", [block([{"text": "Haifa, חיפה, Χάιφα", **B}], "poppins", 20), block("Haifa חיפה", "playfair", 14), block("Haifa חיפה", "caveat", 14)], 60, 60)
+words("directions", [block("Trip to חיפה", dir="rtl", align="right", size=14), block("חיפה and back", dir="ltr", align="left", size=14), block("2026 חיפה\nHaifa 2026", size=14)], 80, 60)
+page = [block([{"text": "Our summer", **B}], "playfair", 36, kind="h1"), block([{"text": "By the lake", **B}], "playfair", 24, "left", kind="h2"), block([{"text": "Day one. ", **B}, {"text": long}], "eb-garamond", 12, "left"), block(heb, "frank-ruhl-libre", 12, "right")]
+words("headings and paragraphs", page, 120, 120)
+words("headings and paragraphs, shrink together", page, 70, 50)
+words("headings and paragraphs, cut", page, 70, 50, "cut")
+words("a Mac font is set in the one like it", [block("Georgia", "mac-georgia", 20)], 60, 30)
 caps = []
 def cap(name, l, rs, cs, style, w=210, h=297):
     caps.append({"name": name, "layout": l, "width": w, "height": h, "gap": 2, "margin": 6, "ratios": rs, "captions": cs, "style": style, "items": r4(caption_boxes(boxes(l, w, h, 2, 6, rs, {}), cs, rs, style, l["mode"] == "lanes"))})
-st = {"font": "sans", "size": 9}
+look = lambda font="open-sans", size=9, align="center", dir="auto", color="#333333": {"font": font, "size": size, "align": align, "dir": dir, "color": color}
+st = look()
 cap("row mates line up", flow("grid", 9, 3), mix[:6], ["Short", long, "", "Alone in this row", "", ""], st)
-cap("lanes stay whole", flow("lanes", 9, 2), mix[:4], ["The lake", "", long, "x"], {"font": "serif", "size": 11})
-cap("a long caption takes at most 40%", pl("large-three-below"), [1]*4, ["", long*3, "b", "c"], {"font": "hand", "size": 36})
+cap("lanes stay whole", flow("lanes", 9, 2), mix[:4], ["The lake", "", long, "x"], look("frank-ruhl-libre", 11))
+cap("a long caption takes at most 40%", pl("large-three-below"), [1]*4, ["", long*3, "b", "c"], look("amatic-sc", 36))
+cap("captions of their own", flow("grid", 9, 2), mix[:4], [{"runs": [{"text": "The "}, {"text": "lake", "bold": True, "color": "#1060a0"}]}, {"runs": [{"text": heb}], "style": look("rubik", 14, "right", "rtl")}, "Two\nlines", {"runs": [{"text": long, "italic": True}], "style": look("tinos", 7, "left")}], st)
 json.dump({"flow": flows, "layout": cases, "text": texts, "captions": caps}, open(f"{ROOT}/fixtures/sheets.json", "w"), indent=1, ensure_ascii=False)
 
 # --- §7 ---
 paper = {"width": 210, "height": 297, "landscape": False, "gap": 2, "margin": 6, "color": "#ffffff"}
-style = {"font": "sans", "size": 9, "color": "#333333"}
+style = look()
 photo = {"type": "photo", "file": "photos/0001.jpg", "name": "A.jpg", "zoom": 1, "x": .5, "y": .5}
-text = {"type": "text", "text": "Hi", "font": "sans", "bold": False, "size": 18, "align": "center", "color": "#333333", "fill": ""}
+text = {"type": "text", "fit": "shrink", "fill": "", "blocks": [block("Hi")]}
+old_style = {"font": "serif", "size": 9, "color": "#333333"}
+old_text = {"type": "text", "text": "Hi\nyou", "font": "hand", "bold": True, "size": 18, "align": "left", "color": "#333333", "fill": "#ffffff"}
 v2 = {"format": "collage", "version": 2, "layout": flow("masonry"), "alternating": [alt(2, pl("one"))], "sheets": {"3": flow("grid", 4, 2)}, "paper": paper, "captions": style, "items": [{**photo, "caption": "x", "frame": 2}, text], "dividers": {"k": {"col1": 1, "row2": -2, "band1": 1, "cell0-1": 1}}}
 v1 = {"format": "collage", "version": 1, "layout": flow("justified", 5, 2), "paper": paper, "photos": [{k: v for k, v in photo.items() if k != "type"}], "dividers": {"k": {"band1": 2}}}
 no = lambda d, *ks: {k: v for k, v in d.items() if k not in ks}
@@ -189,14 +247,18 @@ P = [("version 1", True, 1, v1), ("version 2", True, 2, v2), ("no alternating, s
 reads = {}
 for name, args in [("one that took turns", ([pl("corner")], {}, 9)), ("two that took turns", ([pl("one"), flow("masonry")], {"3": flow("grid", 4, 2)}, 40)), ("four that took turns", ([pl("one"), pl("corner"), flow("grid", 4), pl("two-rows")], {"2": pl("one"), "9": flow("lanes", 2)}, 33))]:
     d, reads[name] = turns(*args); P.append((name, True, 2, d))
+P += [("text from before 1.1 was finished", True, 2, {**plain, "captions": old_style, "items": [old_text, {**photo, "caption": "x"}]}), ("a caption with styles and a look of its own", True, 2, {**plain, "items": [{**photo, "caption": {"runs": [{"text": "a", "bold": True, "italic": True, "color": "#ff0000"}, {"text": "b"}], "style": look("mac-georgia", 12, "left", "rtl")}}]}), ("headings", True, 2, {**plain, "items": [{**text, "fit": "cut", "blocks": page}]})]
+reads["text from before 1.1 was finished"] = {"captions": {**look("frank-ruhl-libre")}, "items": [{"type": "text", "fit": "shrink", "fill": "#ffffff", "blocks": [block([{"text": "Hi\nyou", "bold": True}], "amatic-sc", 18, "left")]}, {**photo, "caption": "x"}]}
 for name, o in [("version 3", {"version": 3}), ("unknown mode", {"layout": flow("spiral")}), ("unknown places", {"layout": pl("nope")}),
   ("every 1", {"alternating": [alt(1, pl("one"))]}), ("every 101", {"alternating": [alt(101, pl("one"))]}), ("every 2.5", {"alternating": [alt(2.5, pl("one"))]}), ("9 alternating", {"alternating": [alt(2, pl("one"))]*9}), ("alternating without a layout", {"alternating": [{"every": 2}]}), ("alternating not a list", {"alternating": {}}),
   ("perPage 0", {"layout": flow("grid", 0)}), ("strips 1.5", {"layout": flow("grid", 9, 1.5)}), ("sheet 500", {"sheets": {"500": pl("one")}}), ("sheet 01", {"sheets": {"01": pl("one")}}), ("sheet x", {"sheets": {"x": pl("one")}}),
   ("no captions style", {"captions": None}), ("caption size 99", {"captions": {**style, "size": 99}}), ("caption font", {"captions": {**style, "font": "Arial"}}),
-  ("unknown type", {"items": [{**photo, "type": "video"}]}), ("long caption", {"items": [{**photo, "caption": "x"*301}]}), ("frame -1", {"items": [{**photo, "frame": -1}]}), ("outside path", {"items": [{**photo, "file": "../a.jpg"}]}),
-  ("long text", {"items": [{**text, "text": "x"*5001}]}), ("text size 5", {"items": [{**text, "size": 5}]}), ("text color", {"items": [{**text, "color": "red"}]}), ("text align", {"items": [{**text, "align": "justify"}]}), ("no fill", {"items": [no(text, "fill")]}),
+  ("unknown type", {"items": [{**photo, "type": "video"}]}), ("long caption", {"items": [{**photo, "caption": "x"*1001}]}), ("frame -1", {"items": [{**photo, "frame": -1}]}), ("outside path", {"items": [{**photo, "file": "../a.jpg"}]}),
+  ("caption of its own, half a style", {"items": [{**photo, "caption": {"runs": [{"text": "x"}], "style": {"font": "inter"}}}]}), ("caption direction", {"captions": {**style, "dir": "up"}}), ("caption without runs", {"items": [{**photo, "caption": {"style": style}}]}),
+  *[(n, {"items": [{**text, **o}]}) for n, o in [("no blocks", {"blocks": []}), ("51 blocks", {"blocks": [block("x")]*51}), ("fit", {"fit": "stretch"}), ("no fill", {"fill": None})]],
+  *[(n, {"items": [{**text, "blocks": [block("x"), {**block("x"), **o}]}]}) for n, o in [("long text", {"runs": [{"text": "x"*2500}, {"text": "x"*2500}]}), ("201 runs", {"runs": [{"text": "x"}]*201}), ("text size 5", {"size": 5}), ("text color", {"color": "red"}), ("text align", {"align": "justify"}), ("text kind", {"kind": "h4"}), ("text font", {"font": "sans"}), ("run color", {"runs": [{"text": "x", "color": "red"}]}), ("bold 1", {"runs": [{"text": "x", "bold": 1}]}), ("run without text", {"runs": [{}]})]],
   ("501 items", {"items": [text]*501}), ("offset name", {"dividers": {"k": {"col": 1}}}), ("offset size", {"dividers": {"k": {"col1": 1001}}})]:
-    P.append((name, False, 0, {**v2, **o}))
+    P.append((name, False, 0, {**v2, **{k: v for k, v in o.items()}}))
 old = no(v2, "layout", "alternating")
 for name, o in [("no layout", {}), ("no layouts", {"layouts": []}), ("13 layouts", {"layouts": [pl("one")]*13}), ("one of the layouts unknown", {"layouts": [pl("one"), flow("spiral")]})]: P.append((name, False, 0, {**old, **o}))
 P.append(("version 1 with a new mode", False, 0, {**v1, "layout": flow("grid")}))

@@ -3995,155 +3995,1204 @@
  ],
  "text": [
   {
-   "text": "Summer",
-   "font": "hand",
-   "bold": true,
-   "size": 48,
+   "name": "one word",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "amatic-sc",
+     "size": 48,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "Summer",
+       "bold": true
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
    "width": 90,
    "height": 60,
-   "fitted": 48,
+   "scale": 1.0,
+   "cut": false,
    "lines": [
-    "Summer"
+    {
+     "block": 0,
+     "text": "Summer",
+     "rtl": false,
+     "x": 24.9425,
+     "y": 35.9267,
+     "w": 40.1151
+    }
    ]
   },
   {
-   "text": "A quiet morning by the lake, before anyone else was awake.  We made coffee and watched the fog lift.",
-   "font": "serif",
-   "bold": false,
-   "size": 12,
+   "name": "a paragraph",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "frank-ruhl-libre",
+     "size": 12,
+     "align": "left",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "A quiet morning by the lake, before anyone else was awake.  We made coffee and watched the fog lift."
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
    "width": 60,
    "height": 60,
-   "fitted": 12,
+   "scale": 1.0,
+   "cut": false,
    "lines": [
-    "A quiet morning by the lake,",
-    "before anyone else was awake.",
-    "We made coffee and watched",
-    "the fog lift."
+    {
+     "block": 0,
+     "text": "A quiet morning by the lake,",
+     "rtl": false,
+     "x": 0.0,
+     "y": 23.2267,
+     "w": 52.396
+    },
+    {
+     "block": 0,
+     "text": "before anyone else was awake.",
+     "rtl": false,
+     "x": 0.0,
+     "y": 28.73,
+     "w": 56.3414
+    },
+    {
+     "block": 0,
+     "text": "We made coffee and watched",
+     "rtl": false,
+     "x": 0.0,
+     "y": 34.2333,
+     "w": 53.5982
+    },
+    {
+     "block": 0,
+     "text": "the fog lift.",
+     "rtl": false,
+     "x": 0.0,
+     "y": 39.7367,
+     "w": 20.0618
+    }
    ]
   },
   {
-   "text": "A quiet morning by the lake, before anyone else was awake.  We made coffee and watched the fog lift.",
-   "font": "sans",
-   "bold": true,
-   "size": 30,
+   "name": "shrinks",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "heebo",
+     "size": 30,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "A quiet morning by the lake, before anyone else was awake.  We made coffee and watched the fog lift.",
+       "bold": true
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
    "width": 60,
    "height": 40,
-   "fitted": 16.5,
+   "scale": 0.55,
+   "cut": false,
    "lines": [
-    "A quiet morning by the",
-    "lake, before anyone",
-    "else was awake. We",
-    "made coffee and",
-    "watched the fog lift."
+    {
+     "block": 0,
+     "text": "A quiet morning by the",
+     "rtl": false,
+     "x": 0.3032,
+     "y": 6.9031,
+     "w": 59.3935
+    },
+    {
+     "block": 0,
+     "text": "lake, before anyone",
+     "rtl": false,
+     "x": 4.3221,
+     "y": 14.4702,
+     "w": 51.3558
+    },
+    {
+     "block": 0,
+     "text": "else was awake. We",
+     "rtl": false,
+     "x": 3.846,
+     "y": 22.0373,
+     "w": 52.3079
+    },
+    {
+     "block": 0,
+     "text": "made coffee and",
+     "rtl": false,
+     "x": 8.0141,
+     "y": 29.6044,
+     "w": 43.9717
+    },
+    {
+     "block": 0,
+     "text": "watched the fog lift.",
+     "rtl": false,
+     "x": 3.8034,
+     "y": 37.1715,
+     "w": 52.3932
+    }
    ]
   },
   {
-   "text": "בוקר שקט ליד האגם, לפני שמישהו התעורר. הכנו קפה וצפינו בערפל",
-   "font": "sans",
-   "bold": false,
-   "size": 14,
+   "name": "cut instead",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "heebo",
+     "size": 30,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "A quiet morning by the lake, before anyone else was awake.  We made coffee and watched the fog lift.",
+       "bold": true
+      }
+     ]
+    }
+   ],
+   "fit": "cut",
+   "width": 60,
+   "height": 40,
+   "scale": 1.0,
+   "cut": true,
+   "lines": [
+    {
+     "block": 0,
+     "text": "A quiet",
+     "rtl": false,
+     "x": 13.0915,
+     "y": 16.825,
+     "w": 33.8171
+    },
+    {
+     "block": 0,
+     "text": "morning by",
+     "rtl": false,
+     "x": 3.167,
+     "y": 30.5833,
+     "w": 53.666
+    }
+   ]
+  },
+  {
+   "name": "Hebrew",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "heebo",
+     "size": 14,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "בוקר שקט ליד האגם, לפני שמישהו התעורר. הכנו קפה וצפינו בערפל"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
    "width": 50,
    "height": 60,
-   "fitted": 14,
+   "scale": 1.0,
+   "cut": false,
    "lines": [
-    "בוקר שקט ליד האגם,",
-    "לפני שמישהו התעורר.",
-    "הכנו קפה וצפינו בערפל"
+    {
+     "block": 0,
+     "text": "בוקר שקט ליד האגם,",
+     "rtl": true,
+     "x": 4.0218,
+     "y": 25.3081,
+     "w": 41.9564
+    },
+    {
+     "block": 0,
+     "text": "לפני שמישהו התעורר.",
+     "rtl": true,
+     "x": 2.6785,
+     "y": 31.7286,
+     "w": 44.6429
+    },
+    {
+     "block": 0,
+     "text": "הכנו קפה וצפינו בערפל",
+     "rtl": true,
+     "x": 1.4728,
+     "y": 38.1492,
+     "w": 47.0545
+    }
    ]
   },
   {
-   "text": "בוקר שקט ליד האגם, לפני שמישהו התעורר. הכנו קפה וצפינו בערפל",
-   "font": "hand",
-   "bold": true,
-   "size": 40,
+   "name": "Hebrew, shrinks",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "amatic-sc",
+     "size": 40,
+     "align": "right",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "בוקר שקט ליד האגם, לפני שמישהו התעורר. הכנו קפה וצפינו בערפל",
+       "bold": true
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
    "width": 50,
    "height": 30,
-   "fitted": 21.5,
+   "scale": 0.5375,
+   "cut": false,
    "lines": [
-    "בוקר שקט ליד האגם, לפני",
-    "שמישהו התעורר. הכנו",
-    "קפה וצפינו בערפל"
+    {
+     "block": 0,
+     "text": "בוקר שקט ליד האגם, לפני",
+     "rtl": true,
+     "x": 0.8889,
+     "y": 7.7945,
+     "w": 49.1111
+    },
+    {
+     "block": 0,
+     "text": "שמישהו התעורר. הכנו",
+     "rtl": true,
+     "x": 7.5407,
+     "y": 17.6547,
+     "w": 42.4593
+    },
+    {
+     "block": 0,
+     "text": "קפה וצפינו בערפל",
+     "rtl": true,
+     "x": 14.9889,
+     "y": 27.5148,
+     "w": 35.0111
+    }
    ]
   },
   {
-   "text": "One\r\n\r\n  Two\tthree  \n",
-   "font": "sans",
-   "bold": false,
-   "size": 20,
+   "name": "line ends, tabs and runs of spaces",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "open-sans",
+     "size": 20,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "One\r\n\r\n  Two\tthree  \n"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
    "width": 100,
    "height": 100,
-   "fitted": 20,
+   "scale": 1.0,
+   "cut": false,
    "lines": [
-    "One",
-    "",
-    "Two three",
-    ""
+    {
+     "block": 0,
+     "text": "One",
+     "rtl": false,
+     "x": 43.1115,
+     "y": 38.7111,
+     "w": 13.7769
+    },
+    {
+     "block": 0,
+     "text": "",
+     "rtl": false,
+     "x": 50.0,
+     "y": 47.8833,
+     "w": 0
+    },
+    {
+     "block": 0,
+     "text": "Two three",
+     "rtl": false,
+     "x": 33.4601,
+     "y": 57.0556,
+     "w": 33.0798
+    },
+    {
+     "block": 0,
+     "text": "",
+     "rtl": false,
+     "x": 50.0,
+     "y": 66.2278,
+     "w": 0
+    }
    ]
   },
   {
-   "text": "Donaudampfschifffahrtsgesellschaft ja",
-   "font": "serif",
-   "bold": true,
-   "size": 24,
+   "name": "a word wider than the box",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "tinos",
+     "size": 24,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "Donaudampfschifffahrtsgesellschaft ja",
+       "bold": true
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
    "width": 40,
    "height": 80,
-   "fitted": 24,
+   "scale": 1.0,
+   "cut": false,
    "lines": [
-    "Donauda",
-    "mpfschiff",
-    "fahrtsges",
-    "ellschaft",
-    "ja"
+    {
+     "block": 0,
+     "text": "Donaudam",
+     "rtl": false,
+     "x": 0.0033,
+     "y": 26.4533,
+     "w": 39.9934
+    },
+    {
+     "block": 0,
+     "text": "pfschifffah",
+     "rtl": false,
+     "x": 0.4787,
+     "y": 37.46,
+     "w": 39.0426
+    },
+    {
+     "block": 0,
+     "text": "rtsgesellsc",
+     "rtl": false,
+     "x": 1.6631,
+     "y": 48.4667,
+     "w": 36.6737
+    },
+    {
+     "block": 0,
+     "text": "haft ja",
+     "rtl": false,
+     "x": 8.1248,
+     "y": 59.4733,
+     "w": 23.7505
+    }
    ]
   },
   {
-   "text": "W",
-   "font": "sans",
-   "bold": true,
-   "size": 200,
+   "name": "a letter wider than the box",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "inter",
+     "size": 200,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "W",
+       "bold": true
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
    "width": 10,
    "height": 10,
-   "fitted": 21.5,
+   "scale": 0.1075,
+   "cut": false,
    "lines": [
-    "W"
+    {
+     "block": 0,
+     "text": "W",
+     "rtl": false,
+     "x": 1.1002,
+     "y": 7.6547,
+     "w": 7.7995
+    }
    ]
   },
   {
-   "text": "A quiet morning by the lake, before anyone else was awake.  We made coffee and watched the fog lift.",
-   "font": "sans",
-   "bold": false,
-   "size": 6,
+   "name": "too much for the smallest size",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "poppins",
+     "size": 6,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "A quiet morning by the lake, before anyone else was awake.  We made coffee and watched the fog lift."
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
    "width": 10,
    "height": 5,
-   "fitted": 4,
+   "scale": 0.6667,
+   "cut": true,
    "lines": [
-    "A quiet morning",
-    "by the lake,"
+    {
+     "block": 0,
+     "text": "A quiet",
+     "rtl": false,
+     "x": 2.5397,
+     "y": 2.0767,
+     "w": 4.9205
+    },
+    {
+     "block": 0,
+     "text": "morning by",
+     "rtl": false,
+     "x": 0.9424,
+     "y": 3.9111,
+     "w": 8.1153
+    }
    ]
   },
   {
-   "text": "Hi 😀 你好",
-   "font": "sans",
-   "bold": false,
-   "size": 20,
+   "name": "characters no font has",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "open-sans",
+     "size": 20,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "Hi 😀 你好"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
    "width": 22,
    "height": 50,
-   "fitted": 20,
+   "scale": 1.0,
+   "cut": false,
    "lines": [
-    "Hi 😀",
-    "你好"
+    {
+     "block": 0,
+     "text": "Hi 😀",
+     "rtl": false,
+     "x": 3.0642,
+     "y": 22.8833,
+     "w": 15.8716
+    },
+    {
+     "block": 0,
+     "text": "你好",
+     "rtl": false,
+     "x": 3.9444,
+     "y": 32.0556,
+     "w": 14.1111
+    }
    ]
   },
   {
-   "text": "",
-   "font": "sans",
-   "bold": false,
-   "size": 18,
+   "name": "nothing",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "open-sans",
+     "size": 18,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": []
+    }
+   ],
+   "fit": "shrink",
    "width": 50,
    "height": 50,
-   "fitted": 18,
+   "scale": 1.0,
+   "cut": false,
    "lines": [
-    ""
+    {
+     "block": 0,
+     "text": "",
+     "rtl": false,
+     "x": 25.0,
+     "y": 27.2225,
+     "w": 0
+    }
+   ]
+  },
+  {
+   "name": "styles inside a paragraph",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "roboto",
+     "size": 16,
+     "align": "left",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "quiet mor",
+       "bold": true
+      },
+      {
+       "text": "ning, ",
+       "italic": true,
+       "color": "#c03020"
+      },
+      {
+       "text": "before",
+       "bold": true,
+       "italic": true
+      },
+      {
+       "text": " anyone else was awake."
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 60,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "A quiet morning,",
+     "rtl": false,
+     "x": 0.0,
+     "y": 24.6378,
+     "w": 40.9553
+    },
+    {
+     "block": 0,
+     "text": "before anyone else",
+     "rtl": false,
+     "x": 0.0,
+     "y": 31.9756,
+     "w": 47.3053
+    },
+    {
+     "block": 0,
+     "text": "was awake.",
+     "rtl": false,
+     "x": 0.0,
+     "y": 39.3133,
+     "w": 29.3495
+    }
+   ]
+  },
+  {
+   "name": "italic where the font has none",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "oswald",
+     "size": 20,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "Slanted",
+       "italic": true
+      },
+      {
+       "text": " and bold",
+       "italic": true,
+       "bold": true
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 60,
+   "height": 30,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "Slanted and bold",
+     "rtl": false,
+     "x": 7.1788,
+     "y": 17.4694,
+     "w": 45.6424
+    }
+   ]
+  },
+  {
+   "name": "letters from the fallback font",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "poppins",
+     "size": 20,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "Haifa, חיפה, Χάιφα",
+       "bold": true
+      }
+     ]
+    },
+    {
+     "kind": "p",
+     "font": "playfair",
+     "size": 14,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "Haifa חיפה"
+      }
+     ]
+    },
+    {
+     "kind": "p",
+     "font": "caveat",
+     "size": 14,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "Haifa חיפה"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 60,
+   "height": 60,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "Haifa, חיפה,",
+     "rtl": false,
+     "x": 9.7076,
+     "y": 18.9933,
+     "w": 40.5847
+    },
+    {
+     "block": 0,
+     "text": "Χάιφα",
+     "rtl": false,
+     "x": 18.8517,
+     "y": 28.1656,
+     "w": 22.2967
+    },
+    {
+     "block": 1,
+     "text": "Haifa חיפה",
+     "rtl": false,
+     "x": 18.9057,
+     "y": 37.6906,
+     "w": 22.1887
+    },
+    {
+     "block": 2,
+     "text": "Haifa חיפה",
+     "rtl": false,
+     "x": 21.7891,
+     "y": 46.5806,
+     "w": 16.4218
+    }
+   ]
+  },
+  {
+   "name": "directions",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "open-sans",
+     "size": 14,
+     "align": "right",
+     "dir": "rtl",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "Trip to חיפה"
+      }
+     ]
+    },
+    {
+     "kind": "p",
+     "font": "open-sans",
+     "size": 14,
+     "align": "left",
+     "dir": "ltr",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "חיפה and back"
+      }
+     ]
+    },
+    {
+     "kind": "p",
+     "font": "open-sans",
+     "size": 14,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "2026 חיפה\nHaifa 2026"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 80,
+   "height": 60,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "Trip to חיפה",
+     "rtl": true,
+     "x": 53.3739,
+     "y": 19.6283,
+     "w": 26.6261
+    },
+    {
+     "block": 1,
+     "text": "חיפה and back",
+     "rtl": false,
+     "x": 0.0,
+     "y": 28.5183,
+     "w": 32.409
+    },
+    {
+     "block": 2,
+     "text": "2026 חיפה",
+     "rtl": true,
+     "x": 28.5499,
+     "y": 37.4083,
+     "w": 22.9002
+    },
+    {
+     "block": 2,
+     "text": "Haifa 2026",
+     "rtl": false,
+     "x": 27.6914,
+     "y": 43.8289,
+     "w": 24.6173
+    }
+   ]
+  },
+  {
+   "name": "headings and paragraphs",
+   "blocks": [
+    {
+     "kind": "h1",
+     "font": "playfair",
+     "size": 36,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "Our summer",
+       "bold": true
+      }
+     ]
+    },
+    {
+     "kind": "h2",
+     "font": "playfair",
+     "size": 24,
+     "align": "left",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "By the lake",
+       "bold": true
+      }
+     ]
+    },
+    {
+     "kind": "p",
+     "font": "eb-garamond",
+     "size": 12,
+     "align": "left",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "Day one. ",
+       "bold": true
+      },
+      {
+       "text": "A quiet morning by the lake, before anyone else was awake.  We made coffee and watched the fog lift."
+      }
+     ]
+    },
+    {
+     "kind": "p",
+     "font": "frank-ruhl-libre",
+     "size": 12,
+     "align": "right",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "בוקר שקט ליד האגם, לפני שמישהו התעורר. הכנו קפה וצפינו בערפל"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 120,
+   "height": 120,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "Our summer",
+     "rtl": false,
+     "x": 25.7305,
+     "y": 46.4533,
+     "w": 68.539
+    },
+    {
+     "block": 1,
+     "text": "By the lake",
+     "rtl": false,
+     "x": 0.0,
+     "y": 62.9633,
+     "w": 39.4929
+    },
+    {
+     "block": 2,
+     "text": "Day one. A quiet morning by the lake, before anyone else was awake. We",
+     "rtl": false,
+     "x": 0.0,
+     "y": 71.8533,
+     "w": 117.9957
+    },
+    {
+     "block": 2,
+     "text": "made coffee and watched the fog lift.",
+     "rtl": false,
+     "x": 0.0,
+     "y": 77.3567,
+     "w": 59.4953
+    },
+    {
+     "block": 3,
+     "text": "בוקר שקט ליד האגם, לפני שמישהו התעורר. הכנו קפה וצפינו בערפל",
+     "rtl": true,
+     "x": 16.6559,
+     "y": 84.9767,
+     "w": 103.3441
+    }
+   ]
+  },
+  {
+   "name": "headings and paragraphs, shrink together",
+   "blocks": [
+    {
+     "kind": "h1",
+     "font": "playfair",
+     "size": 36,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "Our summer",
+       "bold": true
+      }
+     ]
+    },
+    {
+     "kind": "h2",
+     "font": "playfair",
+     "size": 24,
+     "align": "left",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "By the lake",
+       "bold": true
+      }
+     ]
+    },
+    {
+     "kind": "p",
+     "font": "eb-garamond",
+     "size": 12,
+     "align": "left",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "Day one. ",
+       "bold": true
+      },
+      {
+       "text": "A quiet morning by the lake, before anyone else was awake.  We made coffee and watched the fog lift."
+      }
+     ]
+    },
+    {
+     "kind": "p",
+     "font": "frank-ruhl-libre",
+     "size": 12,
+     "align": "right",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "בוקר שקט ליד האגם, לפני שמישהו התעורר. הכנו קפה וצפינו בערפל"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 70,
+   "height": 50,
+   "scale": 0.7778,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "Our summer",
+     "rtl": false,
+     "x": 8.3459,
+     "y": 10.1833,
+     "w": 53.3081
+    },
+    {
+     "block": 1,
+     "text": "By the lake",
+     "rtl": false,
+     "x": 0.0,
+     "y": 23.0244,
+     "w": 30.7167
+    },
+    {
+     "block": 2,
+     "text": "Day one. A quiet morning by the lake, before anyone",
+     "rtl": false,
+     "x": 0.0,
+     "y": 29.9389,
+     "w": 67.3171
+    },
+    {
+     "block": 2,
+     "text": "else was awake. We made coffee and watched the fog",
+     "rtl": false,
+     "x": 0.0,
+     "y": 34.2193,
+     "w": 65.6378
+    },
+    {
+     "block": 2,
+     "text": "lift.",
+     "rtl": false,
+     "x": 0.0,
+     "y": 38.4996,
+     "w": 4.4351
+    },
+    {
+     "block": 3,
+     "text": "בוקר שקט ליד האגם, לפני שמישהו התעורר. הכנו קפה",
+     "rtl": true,
+     "x": 6.2225,
+     "y": 44.4263,
+     "w": 63.7775
+    },
+    {
+     "block": 3,
+     "text": "וצפינו בערפל",
+     "rtl": true,
+     "x": 54.1857,
+     "y": 48.7067,
+     "w": 15.8143
+    }
+   ]
+  },
+  {
+   "name": "headings and paragraphs, cut",
+   "blocks": [
+    {
+     "kind": "h1",
+     "font": "playfair",
+     "size": 36,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "Our summer",
+       "bold": true
+      }
+     ]
+    },
+    {
+     "kind": "h2",
+     "font": "playfair",
+     "size": 24,
+     "align": "left",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "By the lake",
+       "bold": true
+      }
+     ]
+    },
+    {
+     "kind": "p",
+     "font": "eb-garamond",
+     "size": 12,
+     "align": "left",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "Day one. ",
+       "bold": true
+      },
+      {
+       "text": "A quiet morning by the lake, before anyone else was awake.  We made coffee and watched the fog lift."
+      }
+     ]
+    },
+    {
+     "kind": "p",
+     "font": "frank-ruhl-libre",
+     "size": 12,
+     "align": "right",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "בוקר שקט ליד האגם, לפני שמישהו התעורר. הכנו קפה וצפינו בערפל"
+      }
+     ]
+    }
+   ],
+   "fit": "cut",
+   "width": 70,
+   "height": 50,
+   "scale": 1.0,
+   "cut": true,
+   "lines": [
+    {
+     "block": 0,
+     "text": "Our summer",
+     "rtl": false,
+     "x": 0.7305,
+     "y": 15.2633,
+     "w": 68.539
+    },
+    {
+     "block": 1,
+     "text": "By the lake",
+     "rtl": false,
+     "x": 0.0,
+     "y": 31.7733,
+     "w": 39.4929
+    },
+    {
+     "block": 2,
+     "text": "Day one. A quiet morning by the lake,",
+     "rtl": false,
+     "x": 0.0,
+     "y": 40.6633,
+     "w": 62.7592
+    },
+    {
+     "block": 2,
+     "text": "before anyone else was awake. We made",
+     "rtl": false,
+     "x": 0.0,
+     "y": 46.1667,
+     "w": 64.0122
+    }
+   ]
+  },
+  {
+   "name": "a Mac font is set in the one like it",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "mac-georgia",
+     "size": 20,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "Georgia"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 60,
+   "height": 30,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "Georgia",
+     "rtl": false,
+     "x": 18.6381,
+     "y": 17.4694,
+     "w": 22.7238
+    }
    ]
   }
  ],
@@ -4176,8 +5225,11 @@
     ""
    ],
    "style": {
-    "font": "sans",
-    "size": 9
+    "font": "open-sans",
+    "size": 9,
+    "align": "center",
+    "dir": "auto",
+    "color": "#333333"
    },
    "items": [
     {
@@ -4193,10 +5245,20 @@
       64.6667,
       12.3825
      ],
-     "size": 9,
-     "lines": [
-      "Short"
-     ]
+     "text": {
+      "scale": 1.0,
+      "cut": false,
+      "lines": [
+       {
+        "block": 0,
+        "text": "Short",
+        "rtl": false,
+        "x": 28.3196,
+        "y": 3.175,
+        "w": 8.0274
+       }
+      ]
+     }
     },
     {
      "box": [
@@ -4211,12 +5273,36 @@
       64.6667,
       12.3825
      ],
-     "size": 9,
-     "lines": [
-      "A quiet morning by the lake, before anyone",
-      "else was awake. We made coffee and",
-      "watched the fog lift."
-     ]
+     "text": {
+      "scale": 1.0,
+      "cut": false,
+      "lines": [
+       {
+        "block": 0,
+        "text": "A quiet morning by the lake, before anyone",
+        "rtl": false,
+        "x": 0.3771,
+        "y": 3.175,
+        "w": 63.9124
+       },
+       {
+        "block": 0,
+        "text": "else was awake. We made coffee and",
+        "rtl": false,
+        "x": 4.9482,
+        "y": 7.3025,
+        "w": 54.7703
+       },
+       {
+        "block": 0,
+        "text": "watched the fog lift.",
+        "rtl": false,
+        "x": 17.721,
+        "y": 11.43,
+        "w": 29.2246
+       }
+      ]
+     }
     },
     {
      "box": [
@@ -4239,10 +5325,20 @@
       64.6667,
       4.1275
      ],
-     "size": 9,
-     "lines": [
-      "Alone in this row"
-     ]
+     "text": {
+      "scale": 1.0,
+      "cut": false,
+      "lines": [
+       {
+        "block": 0,
+        "text": "Alone in this row",
+        "rtl": false,
+        "x": 19.9666,
+        "y": 3.175,
+        "w": 24.7334
+       }
+      ]
+     }
     },
     {
      "box": [
@@ -4286,8 +5382,11 @@
     "x"
    ],
    "style": {
-    "font": "serif",
-    "size": 11
+    "font": "frank-ruhl-libre",
+    "size": 11,
+    "align": "center",
+    "dir": "auto",
+    "color": "#333333"
    },
    "items": [
     {
@@ -4303,10 +5402,20 @@
       98.0,
       5.0447
      ],
-     "size": 11,
-     "lines": [
-      "The lake"
-     ]
+     "text": {
+      "scale": 1.0,
+      "cut": false,
+      "lines": [
+       {
+        "block": 0,
+        "text": "The lake",
+        "rtl": false,
+        "x": 41.8307,
+        "y": 3.8806,
+        "w": 14.3387
+       }
+      ]
+     }
     },
     {
      "box": [
@@ -4329,11 +5438,28 @@
       98.0,
       10.0894
      ],
-     "size": 11,
-     "lines": [
-      "A quiet morning by the lake, before anyone else was",
-      "awake. We made coffee and watched the fog lift."
-     ]
+     "text": {
+      "scale": 1.0,
+      "cut": false,
+      "lines": [
+       {
+        "block": 0,
+        "text": "A quiet morning by the lake, before anyone else was",
+        "rtl": false,
+        "x": 4.9596,
+        "y": 3.8806,
+        "w": 88.0808
+       },
+       {
+        "block": 0,
+        "text": "awake. We made coffee and watched the fog lift.",
+        "rtl": false,
+        "x": 8.5142,
+        "y": 8.9253,
+        "w": 80.9717
+       }
+      ]
+     }
     },
     {
      "box": [
@@ -4348,10 +5474,20 @@
       98.0,
       5.0447
      ],
-     "size": 11,
-     "lines": [
-      "x"
-     ]
+     "text": {
+      "scale": 1.0,
+      "cut": false,
+      "lines": [
+       {
+        "block": 0,
+        "text": "x",
+        "rtl": false,
+        "x": 48.0396,
+        "y": 3.8806,
+        "w": 1.9209
+       }
+      ]
+     }
     }
    ]
   },
@@ -4378,8 +5514,11 @@
     "c"
    ],
    "style": {
-    "font": "hand",
-    "size": 36
+    "font": "amatic-sc",
+    "size": 36,
+    "align": "center",
+    "dir": "auto",
+    "color": "#333333"
    },
    "items": [
     {
@@ -4403,15 +5542,60 @@
       64.6667,
       35.9667
      ],
-     "size": 12.5,
-     "lines": [
-      "A quiet morning by the lake, before anyone else was",
-      "awake. We made coffee and watched the fog lift.A",
-      "quiet morning by the lake, before anyone else was",
-      "awake. We made coffee and watched the fog lift.A",
-      "quiet morning by the lake, before anyone else was",
-      "awake. We made coffee and watched the fog lift."
-     ]
+     "text": {
+      "scale": 0.3472,
+      "cut": false,
+      "lines": [
+       {
+        "block": 0,
+        "text": "A quiet morning by the lake, before anyone else was",
+        "rtl": false,
+        "x": 0.0343,
+        "y": 4.4097,
+        "w": 64.598
+       },
+       {
+        "block": 0,
+        "text": "awake. We made coffee and watched the fog lift.A",
+        "rtl": false,
+        "x": 1.9636,
+        "y": 10.1424,
+        "w": 60.7395
+       },
+       {
+        "block": 0,
+        "text": "quiet morning by the lake, before anyone else was",
+        "rtl": false,
+        "x": 1.1897,
+        "y": 15.875,
+        "w": 62.2873
+       },
+       {
+        "block": 0,
+        "text": "awake. We made coffee and watched the fog lift.A",
+        "rtl": false,
+        "x": 1.9636,
+        "y": 21.6076,
+        "w": 60.7395
+       },
+       {
+        "block": 0,
+        "text": "quiet morning by the lake, before anyone else was",
+        "rtl": false,
+        "x": 1.1897,
+        "y": 27.3403,
+        "w": 62.2873
+       },
+       {
+        "block": 0,
+        "text": "awake. We made coffee and watched the fog lift.",
+        "rtl": false,
+        "x": 2.7419,
+        "y": 33.0729,
+        "w": 59.1829
+       }
+      ]
+     }
     },
     {
      "box": [
@@ -4426,10 +5610,20 @@
       64.6667,
       35.9667
      ],
-     "size": 36,
-     "lines": [
-      "b"
-     ]
+     "text": {
+      "scale": 1.0,
+      "cut": false,
+      "lines": [
+       {
+        "block": 0,
+        "text": "b",
+        "rtl": false,
+        "x": 30.5363,
+        "y": 12.7,
+        "w": 3.5941
+       }
+      ]
+     }
     },
     {
      "box": [
@@ -4444,10 +5638,227 @@
       64.6667,
       35.9667
      ],
-     "size": 36,
-     "lines": [
-      "c"
+     "text": {
+      "scale": 1.0,
+      "cut": false,
+      "lines": [
+       {
+        "block": 0,
+        "text": "c",
+        "rtl": false,
+        "x": 30.5236,
+        "y": 12.7,
+        "w": 3.6195
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "captions of their own",
+   "layout": {
+    "mode": "grid",
+    "perPage": 9,
+    "strips": 2
+   },
+   "width": 210,
+   "height": 297,
+   "gap": 2,
+   "margin": 6,
+   "ratios": [
+    1.5,
+    0.6667,
+    1,
+    1.7778
+   ],
+   "captions": [
+    {
+     "runs": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "lake",
+       "bold": true,
+       "color": "#1060a0"
+      }
      ]
+    },
+    {
+     "runs": [
+      {
+       "text": "בוקר שקט ליד האגם, לפני שמישהו התעורר. הכנו קפה וצפינו בערפל"
+      }
+     ],
+     "style": {
+      "font": "rubik",
+      "size": 14,
+      "align": "right",
+      "dir": "rtl",
+      "color": "#333333"
+     }
+    },
+    "Two\nlines",
+    {
+     "runs": [
+      {
+       "text": "A quiet morning by the lake, before anyone else was awake.  We made coffee and watched the fog lift.",
+       "italic": true
+      }
+     ],
+     "style": {
+      "font": "tinos",
+      "size": 7,
+      "align": "left",
+      "dir": "auto",
+      "color": "#333333"
+     }
+    }
+   ],
+   "style": {
+    "font": "open-sans",
+    "size": 9,
+    "align": "center",
+    "dir": "auto",
+    "color": "#333333"
+   },
+   "items": [
+    {
+     "box": [
+      6.0,
+      6.0,
+      98.0,
+      127.1589
+     ],
+     "caption": [
+      6.0,
+      134.6589,
+      98.0,
+      12.8411
+     ],
+     "text": {
+      "scale": 1.0,
+      "cut": false,
+      "lines": [
+       {
+        "block": 0,
+        "text": "The lake",
+        "rtl": false,
+        "x": 42.4826,
+        "y": 3.175,
+        "w": 13.0349
+       }
+      ]
+     }
+    },
+    {
+     "box": [
+      106.0,
+      6.0,
+      98.0,
+      127.1589
+     ],
+     "caption": [
+      106.0,
+      134.6589,
+      98.0,
+      12.8411
+     ],
+     "text": {
+      "scale": 1.0,
+      "cut": false,
+      "lines": [
+       {
+        "block": 0,
+        "text": "בוקר שקט ליד האגם, לפני שמישהו התעורר. הכנו",
+        "rtl": true,
+        "x": 1.099,
+        "y": 4.9389,
+        "w": 96.901
+       },
+       {
+        "block": 0,
+        "text": "קפה וצפינו בערפל",
+        "rtl": true,
+        "x": 61.9659,
+        "y": 11.3594,
+        "w": 36.0341
+       }
+      ]
+     }
+    },
+    {
+     "box": [
+      6.0,
+      149.5,
+      98.0,
+      131.745
+     ],
+     "caption": [
+      6.0,
+      282.745,
+      98.0,
+      8.255
+     ],
+     "text": {
+      "scale": 1.0,
+      "cut": false,
+      "lines": [
+       {
+        "block": 0,
+        "text": "Two",
+        "rtl": false,
+        "x": 45.9405,
+        "y": 3.175,
+        "w": 6.119
+       },
+       {
+        "block": 0,
+        "text": "lines",
+        "rtl": false,
+        "x": 45.577,
+        "y": 7.3025,
+        "w": 6.8461
+       }
+      ]
+     }
+    },
+    {
+     "box": [
+      106.0,
+      149.5,
+      98.0,
+      131.745
+     ],
+     "caption": [
+      106.0,
+      282.745,
+      98.0,
+      8.255
+     ],
+     "text": {
+      "scale": 1.0,
+      "cut": false,
+      "lines": [
+       {
+        "block": 0,
+        "text": "A quiet morning by the lake, before anyone else was awake. We made coffee and watched the fog",
+        "rtl": false,
+        "x": 0.0,
+        "y": 2.4694,
+        "w": 95.9394
+       },
+       {
+        "block": 0,
+        "text": "lift.",
+        "rtl": false,
+        "x": 0.0,
+        "y": 5.6797,
+        "w": 3.3617
+       }
+      ]
+     }
     }
    ]
   }
