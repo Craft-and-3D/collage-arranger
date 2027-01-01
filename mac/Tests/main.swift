@@ -373,7 +373,9 @@ for c in try JSONDecoder().decode(Order.self, from: Data(contentsOf: root.append
             CTRunGetPositions(run, CFRange(), &points)
             places += zip(points, at).map { (Double($0.x), $1) }
         }
-        let drawn = places.sorted { $0.x < $1.x }.map { (c.text as NSString).substring(with: NSRange(location: $0.at, length: 1)) }.joined()
+        // An Arabic letter can have its dots as glyphs of their own.
+        var seen = Set<Int>()
+        let drawn = places.sorted { $0.x < $1.x }.filter { seen.insert($0.at).inserted }.map { (c.text as NSString).substring(with: NSRange(location: $0.at, length: 1)) }.joined()
         check(drawn == c.drawn, "order of \(c.text) \(c.rtl): \(drawn)")
     }
 }
