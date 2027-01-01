@@ -402,20 +402,23 @@ private struct AlternatingRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 6) {
-            Text("Every")
-            NumberBox(title: "Every how many pages", value: Binding(get: { Double(line.wrappedValue.every) }, set: { line.wrappedValue.every = Int($0.rounded()) }),
-                      range: 2...100, step: 1, show: { String(Int($0.rounded())) }, read: { Double($0.filter(\.isNumber)) }, width: 40)
-            Text("pages")
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text("Every")
+                NumberBox(title: "Every how many pages", value: Binding(get: { Double(line.wrappedValue.every) }, set: { line.wrappedValue.every = Int($0.rounded()) }),
+                          range: 2...100, step: 1, show: { String(Int($0.rounded())) }, read: { Double($0.filter(\.isNumber)) }, width: 40)
+                Text("pages")
+                Spacer(minLength: 0)
+                Button { document.collage.settings.alternating.remove(at: index) } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).frame(width: 20, height: 20) }
+                    .buttonStyle(RingedPlainButtonStyle(cornerRadius: 5)).foregroundStyle(.secondary)
+                    .help("Remove").accessibilityLabel("Remove alternating layout \(index + 1)")
+            }
             Picker("Alternating layout \(index + 1)", selection: Binding(get: { line.wrappedValue.layout.kind }, set: { line.wrappedValue.layout = line.wrappedValue.layout.changed(to: $0) })) {
                 ForEach(LayoutMode.flows, id: \.self) { Text(SheetLayout(mode: $0).name).tag(SheetLayout(mode: $0).kind) }
                 Divider()
                 ForEach(Arrangement.all) { a in Text(a.name).tag("places:" + a.id) }
             }
-            .labelsHidden().frame(maxWidth: .infinity)
-            Button { document.collage.settings.alternating.remove(at: index) } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).frame(width: 20, height: 20) }
-                .buttonStyle(RingedPlainButtonStyle(cornerRadius: 5)).foregroundStyle(.secondary)
-                .help("Remove").accessibilityLabel("Remove alternating layout \(index + 1)")
+            .labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
         }
         if line.wrappedValue.layout.mode != .places { PerPageRow(layout: line.layout) }
     }
