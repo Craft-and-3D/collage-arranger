@@ -7,7 +7,7 @@ import SwiftUI
 
 enum BarItem: String, CaseIterable, Identifiable {
     case sheet, layout, spacing
-    /// The selected photo's capsule.
+    /// The selected photo's or text's capsule.
     case photo
     var id: String { rawValue }
 
@@ -69,7 +69,8 @@ struct BottomBar: View {
     private static let margin: CGFloat = 8
 
     private var s: Settings { (model.live ?? document.collage).settings }
-    private var selected: Photo? { model.selection.flatMap { id in document.collage.photos.first { $0.id == id } } }
+    private var selected: Item? { model.selection.flatMap { document.collage[$0] } }
+    private func title(_ item: BarItem) -> String { item == .photo && selected?.text != nil ? "This text" : item.title }
 
     var body: some View {
         bar
@@ -126,7 +127,9 @@ struct BottomBar: View {
         } else {
             HStack(spacing: 12) {
                 if let p = selected {
-                    button(.photo, value: p.name) { ArtworkThumb(image: model.thumbs[p.id], height: 14) }
+                    button(.photo, value: p.name) {
+                        if p.photo == nil { Image(systemName: "textformat") } else { ArtworkThumb(image: model.thumbs[p.id], height: 14) }
+                    }
                         .barCapsule(padding: Self.barPadding, accent: true)
                         .accessibilityElement(children: .contain).accessibilityLabel("Selection")
                 }
@@ -144,7 +147,10 @@ struct BottomBar: View {
     private func value(_ item: BarItem) -> String {
         switch item {
         case .sheet: "\(Paper.of(s)?.name ?? "\(mm(s.width)) × \(mm(s.height)) mm") \(s.landscape ? "landscape" : "portrait")"
-        case .layout: "\(s.mode == .masonry ? "Masonry" : "Justified") · \(s.perPage) per sheet"
+        case .layout: { l in
+            let turns = s.own[model.page] != nil ? "This sheet: " : s.layouts.count > 1 ? "\(LayoutPanel.letters[model.page % s.layouts.count]): " : ""
+            return turns + l.name + (l.mode == .places ? "" : " · \(l.perPage) per sheet")
+        }(s.layout(model.page))
         case .spacing: "Gap \(s.gap > 0 ? "\(mm(s.gap)) mm" : "off"), margin \(s.margin > 0 ? "\(mm(s.margin)) mm" : "off")"
         case .photo: ""
         }
@@ -158,7 +164,7 @@ struct BottomBar: View {
     private func button<Icon: View>(_ item: BarItem, value: String, @ViewBuilder icon: @escaping () -> Icon) -> some View {
         // A click on the open panel's button keeps it open; Escape, a click on the canvas or
         // the menu command close it.
-        BarPill(label: item.title, value: value, isOpen: model.open == item, action: { setOpen(item) }, icon: icon)
+        BarPill(label: title(item), value: value, isOpen: model.open == item, action: { setOpen(item) }, icon: icon)
             .anchorPreference(key: BarButtonAnchors.self, value: .bounds) { [item: $0] }
     }
 
@@ -202,7 +208,7 @@ struct BottomBar: View {
 
     private func panelBody(_ item: BarItem) -> some View {
         VStack(spacing: 0) {
-            PanelHeader(key: item.rawValue, title: item.title, mover: mover)
+            PanelHeader(key: item.rawValue, title: title(item), mover: mover)
             content(item).frame(width: item.width)
         }
         .fixedSize()
@@ -212,7 +218,7 @@ struct BottomBar: View {
         .shadow(color: .black.opacity(0.18), radius: 16, y: 6)
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(item.title)
+        .accessibilityLabel(title(item))
         .measuredPanelFrame()
     }
 
@@ -221,7 +227,9 @@ struct BottomBar: View {
         case .sheet: SheetPanel(document: $document)
         case .layout: LayoutPanel(document: $document, model: model)
         case .spacing: SpacingPanel(document: $document, model: model)
-        case .photo: if let p = selected { PhotoPanel(document: $document, model: model, photo: p) }
+        case .photo:
+            if let p = selected?.photo { PhotoPanel(document: $document, model: model, photo: p).id(p.id) }
+            else if let t = selected?.text { TextPanel(document: $document, model: model, text: t).id(t.id) }
         }
     }
 
@@ -239,10 +247,8 @@ struct BottomBar: View {
         .padding(.horizontal, 8).frame(height: 36)
     }
     private func zoom(_ z: Double) {
-        let c = document.collage, on = c.photos(on: model.page)
-        guard let i = on.firstIndex(where: { $0.id == model.cropping }) else { return }
-        let b = c.layout(model.page).boxes[i - on.startIndex]
-        model.draft = model.draft.zoomed(to: z, ratio: on[i].ratio, w: b.w, h: b.h)
+        guard let p = document.collage.placed(model.page).first(where: { $0.id == model.cropping }) else { return }
+        model.draft = model.draft.zoomed(to: z, ratio: p.item.ratio, w: p.box.w, h: p.box.h)
     }
 }
 
@@ -305,32 +311,95 @@ private struct SheetPanel: View {
     }
 }
 
+extension SheetLayout {
+    var name: String {
+        switch mode {
+        case .masonry: "Masonry"
+        case .justified: "Justified"
+        case .grid: "Grid"
+        case .lanes: "Whole photos"
+        case .places: arrangement?.name ?? ""
+        }
+    }
+}
+
+/// The layouts that take turns, this sheet's own, and what the chosen one does.
 private struct LayoutPanel: View {
     @Binding var document: CollageDocument
-    var model: WindowModel
+    @Bindable var model: WindowModel
+    static let letters = Array("ABCDEFGHIJKL").map(String.init)
+
+    private var s: Settings { document.collage.settings }
+    private var own: Bool { model.turn == nil && s.own[model.page] != nil }
+    private var at: Int { min(model.turn ?? model.page % s.layouts.count, s.layouts.count - 1) }
+    private var layout: Binding<SheetLayout> {
+        Binding(get: { own ? s.own[model.page]! : s.layouts[at] },
+                set: { l in if l != layout.wrappedValue { document.collage.settings.setLayout(l, turn: at, own: own ? model.page : nil) } })
+    }
+
+    private var note: String {
+        if own { return "Sheet \(model.page + 1) has a layout of its own." }
+        if model.turn != nil { return "No sheet uses layout \(Self.letters[at]) yet." }
+        if s.layouts.count > 1 { return "Sheets take turns: \(Self.letters.prefix(s.layouts.count).joined(separator: ", ")), then again. This is \(Self.letters[at])." }
+        return "Every sheet uses this layout. Add another and sheets take turns."
+    }
 
     var body: some View {
-        let c = document.collage
+        let c = document.collage, l = layout.wrappedValue
         Form {
             Section {
-                Picker("Style", selection: $document.collage.settings.mode) {
-                    Text("Masonry").tag(LayoutMode.masonry)
-                    Text("Justified").tag(LayoutMode.justified)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 5) {
+                        Text("Layouts")
+                        Spacer(minLength: 4)
+                        ForEach(s.layouts.indices, id: \.self) { i in chip(i) }
+                        if s.layouts.count < Limits.layouts {
+                            Button(action: add) { Image(systemName: "plus").frame(width: 22, height: 22) }
+                                .buttonStyle(RingedPlainButtonStyle(cornerRadius: 6)).help("Add a layout, so sheets take turns").accessibilityLabel("Add a layout, so sheets take turns")
+                        }
+                    }
+                    Text(note).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
-                .pickerStyle(.segmented).labelsHidden().frame(maxWidth: .infinity)
-                LabeledContent("Photos per sheet") {
-                    NumberBox(title: "Photos per sheet",
-                              value: Binding(get: { Double(document.collage.settings.perPage) }, set: { document.collage.settings.perPage = Int($0.rounded()) }),
-                              range: 1...100, step: 1, show: { String(Int($0.rounded())) }, read: { Double($0.filter(\.isNumber)) }, width: 52)
+                Toggle("Different layout on this sheet", isOn: Binding(get: { own }, set: { on in
+                    let now = layout.wrappedValue
+                    model.turn = nil
+                    document.collage.settings.own[model.page] = on ? now : nil
+                }))
+            }
+            Section {
+                VStack(spacing: 6) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
+                        ForEach(LayoutMode.flows, id: \.self) { mode in
+                            pick(SheetLayout(mode: mode, perPage: l.mode == .places ? 9 : l.perPage, strips: l.mode == .places ? 0 : l.strips), now: l, title: mode == .lanes ? "Whole" : SheetLayout(mode: mode).name)
+                        }
+                    }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 6), spacing: 6) {
+                        ForEach(Arrangement.all) { a in pick(SheetLayout(mode: .places, places: a.id), now: l) }
+                    }
                 }
-                Picker(c.settings.mode == .masonry ? "Columns" : "Rows", selection: $document.collage.settings.strips) {
-                    Text("Automatic").tag(0)
-                    ForEach(1...10, id: \.self) { Text(String($0)).tag($0) }
+                if l.mode == .places {
+                    LabeledContent("Places", value: "\(l.name), \(l.capacity)")
+                } else {
+                    LabeledContent("Photos per sheet") {
+                        NumberBox(title: "Photos per sheet", value: Binding(get: { Double(layout.wrappedValue.perPage) }, set: { layout.wrappedValue.perPage = Int($0.rounded()) }),
+                                  range: 1...100, step: 1, show: { String(Int($0.rounded())) }, read: { Double($0.filter(\.isNumber)) }, width: 52)
+                    }
+                    Picker(l.mode == .justified ? "Rows" : "Columns", selection: layout.strips) {
+                        Text("Automatic").tag(0)
+                        ForEach(1...10, id: \.self) { Text(String($0)).tag($0) }
+                    }
+                }
+                if s.layouts.count > 1, !own {
+                    Button("Remove This Layout", role: .destructive) {
+                        let i = at
+                        model.turn = nil
+                        document.collage.settings.layouts.remove(at: i)
+                    }
                 }
             }
             Section {
                 HStack {
-                    Button("Shuffle") { document.collage.photos.shuffle() }.disabled(c.photos.count < 2)
+                    Button("Shuffle") { document.collage.shufflePhotos() }.disabled(c.photos.count < 2)
                     Spacer()
                     Button("Reset Borders") { document.collage.dividers[c.key(model.page)] = nil }
                         .disabled(c.dividers[c.key(model.page)] == nil)
@@ -339,6 +408,65 @@ private struct LayoutPanel: View {
             }
         }
         .popoverForm()
+    }
+
+    /// Shows a turn's layout, on the first sheet that uses it.
+    private func show(_ i: Int) {
+        let c = document.collage
+        if let n = (0..<c.pageCount).first(where: { $0 % c.settings.layouts.count == i && c.settings.own[$0] == nil }) {
+            if model.page % c.settings.layouts.count != i || c.settings.own[model.page] != nil { model.page = n }
+            model.turn = nil
+        } else { model.turn = i }
+    }
+    private func add() {
+        let now = layout.wrappedValue
+        document.collage.settings.layouts.append(now)
+        show(document.collage.settings.layouts.count - 1)
+    }
+
+    private func chip(_ i: Int) -> some View {
+        let on = !own && i == at
+        return Button { show(i) } label: {
+            Text(Self.letters[i]).font(.system(size: 12, weight: .semibold)).frame(width: 22, height: 22)
+                .foregroundStyle(on ? AnyShapeStyle(Color(nsColor: .alternateSelectedControlTextColor)) : AnyShapeStyle(.primary))
+                .background(on ? Color.accentColor : Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+        }
+        .buttonStyle(RingedPlainButtonStyle(cornerRadius: 6))
+        .help(s.layouts[i].name)
+        .accessibilityLabel("Layout \(Self.letters[i]), \(s.layouts[i].name)")
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func pick(_ l: SheetLayout, now: SheetLayout, title: String? = nil) -> some View {
+        let on = l.mode == now.mode && l.places == now.places
+        return Button { if !on { layout.wrappedValue = l } } label: {
+            VStack(spacing: 3) {
+                LayoutIcon(layout: l).frame(width: 30, height: 24)
+                if let title { Text(title).font(.system(size: 11)).lineLimit(1) }
+            }
+            .foregroundStyle(on ? Color.accentColor : .secondary)
+            .frame(maxWidth: .infinity).padding(.vertical, 6)
+            .background(on ? Color.accentColor.opacity(0.15) : Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 7))
+        }
+        .buttonStyle(RingedPlainButtonStyle(cornerRadius: 7))
+        .help(l.name)
+        .accessibilityLabel(l.name)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// A small drawing of a layout, made by the layout itself.
+private struct LayoutIcon: View {
+    let layout: SheetLayout
+    var body: some View {
+        Canvas { ctx, size in
+            let s = Settings(width: size.width, height: size.height, gap: 2, margin: 0)
+            let sample = [0.9, 1.6, 1.1, 0.8, 1.4, 1.2], l = SheetLayout(mode: layout.mode, strips: layout.mode == .justified ? 2 : layout.mode == .places ? 0 : 3, places: layout.places)
+            for b in LayoutEngine.plan(s, l, ratios: Array((sample + sample).prefix(layout.arrangement?.cells.count ?? 6))).boxes {
+                ctx.fill(Path(roundedRect: CGRect(x: b.x, y: b.y, width: b.w, height: b.h), cornerRadius: 1), with: .foreground)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -381,46 +509,169 @@ private struct SpacingPanel: View {
     }
 }
 
-/// The selected photo: its size and sharpness in print, crop, swap and remove.
+/// A field whose words show on the sheet while they are typed, and go in the document when the typing pauses.
+private struct WordsField: View {
+    @Binding var document: CollageDocument
+    var model: WindowModel
+    let id: UUID
+    let title: String
+    let words: String
+    var tall = false
+    @State private var draft = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        Group {
+            if tall {
+                TextEditor(text: $draft).font(.system(size: 13)).frame(height: 84).scrollContentBackground(.hidden).padding(4)
+                    .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6)).floatingBorder(6)
+            } else {
+                TextField(title, text: $draft, prompt: Text("None"), axis: .vertical).lineLimit(1...4)
+            }
+        }
+        .focused($focused)
+        .accessibilityLabel(title)
+        .onAppear { draft = words }
+        .onChange(of: words) { _, now in if model.typing?.id != id { draft = now } }
+        .onChange(of: draft) { _, now in if now != words || model.typing?.id == id { model.type(now, into: id) } }
+        .onChange(of: focused) { _, on in if !on { model.endTyping(saveTo: $document) } }
+        .task(id: draft) {
+            try? await Task.sleep(for: .milliseconds(700))
+            if !Task.isCancelled { model.endTyping(saveTo: $document) }
+        }
+        .onDisappear { model.endTyping(saveTo: $document) }
+        .onChange(of: model.editText, initial: true) { old, now in
+            // Only a text asks for the cursor.
+            if tall, now > 0, model.wantsCursor { model.wantsCursor = false; DispatchQueue.main.async { focused = true } }
+        }
+    }
+}
+
+private struct FontPicker: View {
+    let title: String
+    @Binding var font: TextFont
+    var body: some View {
+        Picker(title, selection: $font) {
+            Text("Sans (Heebo)").tag(TextFont.sans)
+            Text("Serif (Frank Ruhl)").tag(TextFont.serif)
+            Text("Handwritten (Amatic)").tag(TextFont.hand)
+        }
+    }
+}
+
+/// Swap and remove, the same for photos and texts.
+private struct PlaceSection: View {
+    @Binding var document: CollageDocument
+    var model: WindowModel
+    let id: UUID
+    var body: some View {
+        let items = document.collage.items, i = items.firstIndex { $0.id == id } ?? 0
+        Section {
+            LabeledContent("Swap with") {
+                HStack {
+                    Button("Previous") { model.swap(by: -1, in: $document) }.disabled(i == 0)
+                    Button("Next") { model.swap(by: 1, in: $document) }.disabled(i >= items.count - 1)
+                }
+                .fixedSize()
+            }
+            Button("Remove from Collage", role: .destructive) { document.collage.items.removeAll { $0.id == id } }
+        }
+    }
+}
+
+private struct TextPanel: View {
+    @Binding var document: CollageDocument
+    var model: WindowModel
+    let text: TextBlock
+
+    private func bind<V>(_ path: WritableKeyPath<TextBlock, V>) -> Binding<V> {
+        Binding(get: { (document.collage[text.id]?.text ?? text)[keyPath: path] }, set: { v in document.collage.update(text.id, text: { $0[keyPath: path] = v }) })
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                WordsField(document: $document, model: model, id: text.id, title: "Text", words: text.text, tall: true)
+                Text("Text that doesn’t fit its place is made smaller.").font(.callout).foregroundStyle(.secondary)
+            }
+            Section {
+                FontPicker(title: "Font", font: bind(\.font))
+                LabeledContent("Size") {
+                    NumberBox(title: "Size", value: bind(\.size), range: TextBlock.sizes, step: 1, show: { "\(mm($0)) pt" }, read: { readMM($0) }, width: 60)
+                }
+                Toggle("Bold", isOn: bind(\.bold))
+                Picker("Align", selection: bind(\.align)) {
+                    Image(systemName: "text.alignleft").accessibilityLabel("Left").tag(TextAlign.left)
+                    Image(systemName: "text.aligncenter").accessibilityLabel("Center").tag(TextAlign.center)
+                    Image(systemName: "text.alignright").accessibilityLabel("Right").tag(TextAlign.right)
+                }
+                .pickerStyle(.segmented)
+                ColorPicker("Color", selection: Binding(get: { Color(hex: text.color) }, set: { bind(\.color).wrappedValue = $0.hex }), supportsOpacity: false)
+                Toggle("Background", isOn: Binding(get: { !text.fill.isEmpty }, set: { bind(\.fill).wrappedValue = $0 ? "#f2efe8" : "" }))
+                if !text.fill.isEmpty {
+                    ColorPicker("Background color", selection: Binding(get: { Color(hex: text.fill) }, set: { bind(\.fill).wrappedValue = $0.hex }), supportsOpacity: false)
+                }
+            }
+            PlaceSection(document: $document, model: model, id: text.id)
+        }
+        .popoverForm()
+    }
+}
+
+/// The selected photo: its size and sharpness in print, crop, caption, still, swap and remove.
 private struct PhotoPanel: View {
     @Binding var document: CollageDocument
     var model: WindowModel
     let photo: Photo
 
     var body: some View {
-        let photos = document.collage.photos, i = photos.firstIndex { $0.id == photo.id } ?? 0
+        let drawing = PhotoReader.kind(of: photo.data) == .svg
         Form {
             Section {
-                LabeledContent("Original", value: "\(photo.width) × \(photo.height) px")
-                if let dpi { LabeledContent("Printed at", value: "\(dpi) dpi") }
+                LabeledContent("Original", value: drawing ? "SVG, sharp at any size" : "\(photo.width) × \(photo.height) px")
+                if !drawing, let dpi { LabeledContent("Printed at", value: "\(dpi) dpi") }
                 LabeledContent("Crop") {
                     Button("Crop…") { model.startCrop(photo) }.help("Or double-click the photo, or press Return on it")
                 }
             }
-            Section {
-                LabeledContent("Swap with") {
-                    HStack {
-                        Button("Previous") { model.swap(by: -1, in: $document) }.disabled(i == 0)
-                        Button("Next") { model.swap(by: 1, in: $document) }.disabled(i >= photos.count - 1)
+            if photo.frames > 1 {
+                Section {
+                    LabeledContent("Still") {
+                        HStack(spacing: 6) {
+                            NumberBox(title: "Still", value: Binding(get: { Double(photo.frame + 1) }, set: { v in
+                                model.play(nil)
+                                document.collage.update(photo.id, photo: { $0.frame = Int(v.rounded()) - 1 })
+                            }), range: 1...Double(photo.frames), step: 1, show: { String(Int($0.rounded())) }, read: { Double($0.filter(\.isNumber)) }, width: 44)
+                            Text("of \(photo.frames)").foregroundStyle(.secondary)
+                            Button(model.playing == photo.id ? "Stop" : "Play") { model.play(model.playing == photo.id ? nil : photo) }
+                        }
                     }
-                    .fixedSize()
+                    Text("The still prints. The HTML export moves.").font(.callout).foregroundStyle(.secondary)
                 }
-                Button("Remove from Collage", role: .destructive) { document.collage.photos.removeAll { $0.id == photo.id } }
             }
+            Section {
+                WordsField(document: $document, model: model, id: photo.id, title: "Caption", words: photo.caption)
+                if !photo.caption.isEmpty {
+                    FontPicker(title: "Caption font", font: $document.collage.settings.captions.font)
+                    LabeledContent("Caption size") {
+                        NumberBox(title: "Caption size", value: $document.collage.settings.captions.size, range: TextBlock.captionSizes, step: 1, show: { "\(mm($0)) pt" }, read: { readMM($0) }, width: 60)
+                    }
+                    ColorPicker("Caption color", selection: Binding(get: { Color(hex: document.collage.settings.captions.color) }, set: { document.collage.settings.captions.color = $0.hex }), supportsOpacity: false)
+                    Text("All captions look the same.").font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            PlaceSection(document: $document, model: model, id: photo.id)
         }
         .popoverForm()
     }
 
     /// Pixels per inch where it is drawn, crop included.
     private var dpi: Int? {
-        let c = document.collage, on = c.photos(on: model.page)
-        guard let i = on.firstIndex(where: { $0.id == photo.id }) else { return nil }
-        let b = c.layout(model.page).boxes[i - on.startIndex]
-        return Int((Double(photo.width) / LayoutEngine.frame(ratio: photo.ratio, photo.crop, w: b.w, h: b.h).w * 25.4).rounded())
+        document.collage.placed(model.page).first { $0.id == photo.id }.map { Int((Double(photo.width) / $0.frame.w * 25.4).rounded()) }
     }
 }
 
-/// All the photos, in order. Click one to go to its sheet.
+/// All the photos and texts, in order. Click one to go to its sheet.
 struct PhotoList: View {
     @Binding var document: CollageDocument
     @Bindable var model: WindowModel
@@ -429,42 +680,42 @@ struct PhotoList: View {
     var body: some View {
         let c = document.collage
         VStack(alignment: .leading, spacing: 8) {
-            Text("Photos").font(.headline).accessibilityAddTraits(.isHeader)
-            if c.photos.isEmpty { Text("No photos yet.").foregroundStyle(.secondary) } else {
+            Text("Photos and texts").font(.headline).accessibilityAddTraits(.isHeader)
+            if c.items.isEmpty { Text("No photos yet.").foregroundStyle(.secondary) } else {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 62), spacing: 6)], spacing: 6) {
-                        ForEach(Array(c.photos.enumerated()), id: \.element.id) { i, p in thumb(i, p) }
+                        ForEach(Array(c.items.enumerated()), id: \.element.id) { i, p in thumb(i, p) }
                     }
                     .padding(2)
                 }
-                .frame(height: min(330, Double((c.photos.count + 3) / 4) * 72 + 6))
+                .frame(height: min(330, Double((c.items.count + 3) / 4) * 72 + 6))
             }
             Divider().padding(.vertical, 2)
             HStack {
                 Button("Add Photos…") { model.showList = false; add() }.buttonStyle(.link)
                 Spacer()
-                Button("Remove All") { model.cropping = nil; document.collage.photos = [] }.buttonStyle(.link).disabled(c.photos.isEmpty)
+                Button("Remove All") { model.cropping = nil; document.collage.items = [] }.buttonStyle(.link).disabled(c.items.isEmpty)
             }
         }
         .padding(12).frame(width: 310)
     }
 
-    private func thumb(_ i: Int, _ p: Photo) -> some View {
+    private func thumb(_ i: Int, _ p: Item) -> some View {
         Button {
             model.endCrop(saveTo: $document)
-            model.page = i / document.collage.settings.perPage
+            model.page = document.collage.page(of: i)
             model.selection = p.id
             model.showList = false
         } label: {
-            Color.gray.opacity(0.2).aspectRatio(1, contentMode: .fit)
-                .overlay { if let im = model.thumbs[p.id] { Image(decorative: im, scale: 1).resizable().scaledToFill() } }
+            Color.clear.aspectRatio(1, contentMode: .fit)
+                .overlay { ItemThumb(item: p, image: model.thumbs[p.id]) }
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .overlay { if model.selection == p.id { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor, lineWidth: 2.5) } }
         }
         .buttonStyle(RingedPlainButtonStyle(cornerRadius: 6))
         .help(p.name)
-        .accessibilityLabel("Photo \(i + 1), \(p.name), sheet \(i / document.collage.settings.perPage + 1)")
-        .contextMenu { Button("Remove") { document.collage.photos.removeAll { $0.id == p.id } } }
+        .accessibilityLabel("\(document.collage.label(p)), sheet \(document.collage.page(of: i) + 1)")
+        .contextMenu { Button("Remove") { document.collage.items.removeAll { $0.id == p.id } } }
     }
 }
 

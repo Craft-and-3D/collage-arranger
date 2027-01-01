@@ -29,8 +29,9 @@ let fixtures = try JSONDecoder().decode(Fixtures.self, from: Data(contentsOf: ro
 for c in fixtures.layout {
     let i = c.input
     let s = Settings(layouts: [SheetLayout(mode: i.mode, perPage: i.perPage, strips: i.strips)], width: i.width, height: i.height, landscape: i.landscape, gap: i.gap, margin: i.margin)
-    check(LayoutEngine.key(s, ratios: i.ratios, page: c.page) == c.key, "key: \(c.name)")
-    let boxes = LayoutEngine.plan(s, s.layout(c.page), ratios: i.ratios, offsets: i.offsets ?? [:]).boxes
+    let on = Array(i.ratios[s.sheets(i.ratios.count)[c.page]])
+    check(LayoutEngine.key(s, ratios: on, page: c.page) == c.key, "key: \(c.name)")
+    let boxes = LayoutEngine.plan(s, s.layout(c.page), ratios: on, offsets: i.offsets ?? [:]).boxes
     check(boxes.count == c.boxes.count && zip(boxes, c.boxes).allSatisfy { near($0, $1) }, "layout: \(c.name)")
 }
 for c in fixtures.crop {
@@ -237,9 +238,9 @@ do {
         check(like(color(im, 0.5, 0.8), [0, 255, 0]), "the chosen still: \(color(im, 0.5, 0.8))")
     }
     for im in second { check(like(color(im, 0.02, 0.02), [255, 238, 0]) && like(color(im, 0.5, 0.8), [255, 0, 0]), "text background, first still") }
-    // The SVG stays vectors: only the two animations are pictures.
-    let images = String(decoding: pdf, as: UTF8.self).components(separatedBy: "/Subtype /Image").count - 1
-    check(images == 2, "pictures in the PDF: \(images)")
+    var alone = Collage(items: [.photo(drawing)])
+    alone.settings.layouts = [SheetLayout(mode: .places, places: "one")]
+    check(try Renderer.pdf(alone, title: "t").range(of: Data("/Subtype /Image".utf8)) == nil, "the SVG stays vectors")
 
     let web = String(decoding: try WebPage.make(c, title: "t", dpi: 72), as: UTF8.self)
     for part in ["data:image/svg+xml", "data:image/gif", "prefers-reduced-motion", "font-face"] { check(web.contains(part), "HTML has \(part)") }
@@ -266,6 +267,9 @@ throwsError("text as a photo") { _ = try PhotoReader.read(Data("not a photo at a
 if CommandLine.arguments.count > 2 {
     let w = try Collage.open(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2])))
     check(w.problems.isEmpty && !w.collage.photos.isEmpty, "opens the web app's project: \(w.problems)")
+    let album = try Collage.open(Data(contentsOf: root.appendingPathComponent("fixtures/web-album.collage")))
+    check(album.problems.isEmpty && album.collage.items.contains { $0.text != nil } && album.collage.photos.contains { $0.frames > 1 }, "opens the web app's album: \(album.problems)")
+    check(PDFDocument(data: try Renderer.pdf(album.collage, title: "Album"))?.pageCount == album.collage.pageCount, "the album's PDF")
 }
 
 print("\(passed) passed, \(failed) failed")

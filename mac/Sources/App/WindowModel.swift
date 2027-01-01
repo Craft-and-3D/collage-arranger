@@ -1,6 +1,7 @@
 // What one window shows that isn't part of the collage.
 
 import AppKit
+import ImageIO
 import SwiftUI
 
 @MainActor
@@ -16,10 +17,22 @@ final class WindowModel {
     /// The bar's open panel. (COLLAGE_OPEN_PANEL opens one at launch, for screenshots.)
     var open = ProcessInfo.processInfo.environment["COLLAGE_OPEN_PANEL"].flatMap(BarItem.init(rawValue:))
     var showList = false
+    /// The layout being changed, when no sheet uses it yet; else the sheet's own or its turn.
+    var turn: Int?
+    /// Text being typed; the document changes when the typing pauses, so undo goes by phrases.
+    private(set) var typing: (id: UUID, text: String)?
+    /// Bumped to put the cursor in the chosen text's field.
+    var editText = 0
+    var wantsCursor = false
+    /// An animated picture shown moving, and its picture now.
+    private(set) var playing: UUID?
+    private(set) var moving: CGImage?
+    private var playCount = 0
     var messages: [String] = []
     var busy: String?
     private(set) var thumbs: [UUID: CGImage] = [:]
-    private var loading: Set<UUID> = []
+    /// The still each thumb shows or will show.
+    private var stills: [UUID: Int] = [:]
 
     // MARK: Zoom, as in Repeat & Crop
 
@@ -58,25 +71,45 @@ final class WindowModel {
         cropping = p.id
     }
 
-    /// Trades places with the photo before or after, and follows it to its sheet.
+    func type(_ text: String, into id: UUID) { typing = (id, text) }
+    func endTyping(saveTo document: Binding<CollageDocument>) {
+        guard let t = typing else { return }
+        typing = nil
+        var c = document.wrappedValue.collage
+        c.setWords(t.text, of: t.id)
+        if c != document.wrappedValue.collage { document.wrappedValue.collage = c }
+    }
+
+    /// Plays an animation in its place until it is stopped or something else is chosen.
+    func play(_ p: Photo?) {
+        playCount += 1
+        (playing, moving) = (p?.id, nil)
+        guard let p else { return }
+        let run = playCount
+        CGAnimateImageDataWithBlock(p.data as CFData, nil) { [weak self] _, im, stop in
+            // Called on the main queue.
+            MainActor.assumeIsolated {
+                if let self, self.playCount == run { self.moving = im } else { stop.pointee = true }
+            }
+        }
+    }
+
+    /// Trades places with the item before or after, and follows it to its sheet.
     func swap(by step: Int, in document: Binding<CollageDocument>) {
-        let photos = document.wrappedValue.collage.photos
-        guard let i = photos.firstIndex(where: { $0.id == selection }), photos.indices.contains(i + step) else { return }
         endCrop(saveTo: document)
-        document.wrappedValue.collage.photos.swapAt(i, i + step)
-        page = (i + step) / document.wrappedValue.collage.settings.perPage
+        let items = document.wrappedValue.collage.items
+        guard let i = items.firstIndex(where: { $0.id == selection }), items.indices.contains(i + step) else { return }
+        document.wrappedValue.collage.items.swapAt(i, i + step)
+        page = document.wrappedValue.collage.page(of: i + step)
     }
 
     func loadThumbs(_ photos: [Photo]) {
-        for p in photos where thumbs[p.id] == nil && !loading.contains(p.id) {
-            loading.insert(p.id)
-            let id = p.id, data = p.data
+        for p in photos where stills[p.id] != p.frame {
+            stills[p.id] = p.frame
+            let id = p.id, data = p.data, frame = p.frame
             Task.detached(priority: .userInitiated) {
-                let im = await ThumbQueue.shared.make(data)
-                await MainActor.run {
-                    self.thumbs[id] = im
-                    self.loading.remove(id)
-                }
+                let im = await ThumbQueue.shared.make(data, frame: frame)
+                await MainActor.run { if self.stills[id] == frame { self.thumbs[id] = im } }
             }
         }
     }
@@ -99,5 +132,5 @@ final class WindowModel {
 /// One at a time, so a hundred large photos don't fill the memory at once.
 actor ThumbQueue {
     static let shared = ThumbQueue()
-    func make(_ data: Data) -> CGImage? { autoreleasepool { PhotoReader.scaled(data, side: 1400) } }
+    func make(_ data: Data, frame: Int) -> CGImage? { autoreleasepool { PhotoReader.scaled(data, side: 1400, frame: frame) } }
 }

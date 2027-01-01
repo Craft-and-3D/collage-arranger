@@ -27,6 +27,11 @@ struct Photo: Identifiable, Equatable, Sendable {
     static func == (a: Photo, b: Photo) -> Bool { a.id == b.id && a.crop == b.crop && a.name == b.name && a.caption == b.caption && a.frame == b.frame }
 }
 
+extension Settings {
+    /// Changes the layout of one turn, or a sheet's own.
+    mutating func setLayout(_ l: SheetLayout, turn: Int, own page: Int?) { if let page { own[page] = l } else { layouts[turn] = l } }
+}
+
 /// What fills a place: a photo or a text block.
 enum Item: Identifiable, Equatable, Sendable {
     case photo(Photo), text(TextBlock)
@@ -106,6 +111,12 @@ struct Collage: Equatable, Sendable {
         guard let i = items.firstIndex(where: { $0.id == id }), var t = items[i].text else { return }
         change(&t)
         items[i] = .text(t)
+    }
+    /// A text's words, or a photo's caption (always one paragraph).
+    mutating func setWords(_ words: String, of id: UUID) {
+        func cut(_ s: String, _ most: Int) -> String { s.unicodeScalars.count <= most ? s : String(String.UnicodeScalarView(s.unicodeScalars.prefix(most))) }
+        update(id, text: { $0.text = cut(words, Limits.text) })
+        update(id, photo: { $0.caption = cut(words.replacingOccurrences(of: #"[\r\n]+"#, with: " ", options: .regularExpression), Limits.caption) })
     }
     /// Only the photos change places; texts stay where they are.
     mutating func shufflePhotos() {

@@ -23,10 +23,12 @@ shot() { # name, file or "", KEY=value…
   [[ -n $id ]] && screencapture -x -o -l"$id" "$OUT/$name.png" || { echo "no window for $name"; screencapture -x "$OUT/$name-screen.png"; }
   pkill -x CollageArranger; sleep 1
 }
+ALBUM=/tmp/Album.collage; cp "$HERE/../fixtures/web-album.collage" $ALBUM
 shot empty ""
 shot light "$DOC" COLLAGE_APPEARANCE=light
-shot dark "$DOC" COLLAGE_APPEARANCE=dark COLLAGE_OPEN_PANEL=spacing
+shot layout "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SHEET=3 COLLAGE_OPEN_PANEL=layout
+shot text "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SELECT=${TEXT_ITEM:-1}
+shot caption "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SELECT=${PHOTO_ITEM:-9}
+shot dark "$ALBUM" COLLAGE_APPEARANCE=dark COLLAGE_SHEET=2 COLLAGE_OPEN_PANEL=layout
 shot sheet "$DOC" COLLAGE_APPEARANCE=light COLLAGE_OPEN_PANEL=sheet
-shot layout "$DOC" COLLAGE_APPEARANCE=light COLLAGE_OPEN_PANEL=layout
-shot photo "$DOC" COLLAGE_APPEARANCE=light COLLAGE_SELECT=2
 ls -la "$OUT"

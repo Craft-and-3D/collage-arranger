@@ -31,16 +31,23 @@ struct CollageWindow: View {
             .focusedSceneValue(\.windowActions, actions)
             .onAppear {
                 model.messages = document.problems
-                if !document.collage.photos.isEmpty { model.loadThumbs(document.collage.photos) }
-                // COLLAGE_SELECT=2 selects a photo at launch, for screenshots.
-                if let n = ProcessInfo.processInfo.environment["COLLAGE_SELECT"].flatMap(Int.init), document.collage.photos.indices.contains(n - 1) {
-                    model.selection = document.collage.photos[n - 1].id
+                model.loadThumbs(document.collage.photos)
+                // COLLAGE_SELECT=2 selects an item at launch, COLLAGE_SHEET=2 shows a sheet, for screenshots.
+                if let n = ProcessInfo.processInfo.environment["COLLAGE_SHEET"].flatMap(Int.init) { model.page = min(max(0, n - 1), document.collage.pageCount - 1) }
+                if let n = ProcessInfo.processInfo.environment["COLLAGE_SELECT"].flatMap(Int.init), document.collage.items.indices.contains(n - 1) {
+                    model.page = document.collage.page(of: n - 1)
+                    model.selection = document.collage.items[n - 1].id
                 }
             }
             .onChange(of: document.collage) { _, new in
                 model.loadThumbs(new.photos)
                 model.page = min(model.page, new.pageCount - 1)
-                if let id = model.selection, !new.photos.contains(where: { $0.id == id }) { model.selection = nil; model.cropping = nil }
+                if let id = model.selection, new[id] == nil { model.selection = nil; model.cropping = nil }
+            }
+            .onChange(of: model.page) { model.turn = nil }
+            .onChange(of: model.selection) { old, _ in
+                model.play(nil)
+                if old != nil { model.endTyping(saveTo: $document) }
             }
     }
 
@@ -48,11 +55,11 @@ struct CollageWindow: View {
         ZStack(alignment: .bottom) {
             Color.canvas.ignoresSafeArea().accessibilityHidden(true)
             PageView(document: $document, model: model)
-            if document.collage.photos.isEmpty { emptyState.frame(maxWidth: .infinity, maxHeight: .infinity) }
+            if document.collage.items.isEmpty { emptyState.frame(maxWidth: .infinity, maxHeight: .infinity) }
             BottomBar(document: $document, model: model)
         }
         .overlay(alignment: .bottomTrailing) {
-            if !document.collage.photos.isEmpty {
+            if !document.collage.items.isEmpty {
                 ZoomControl(model: model, sheets: document.collage.pageCount, turn: turn).padding(.trailing, 18).padding(.bottom, 18)
             }
         }
@@ -66,7 +73,7 @@ struct CollageWindow: View {
         }
     }
 
-    private var ready: Bool { !document.collage.photos.isEmpty && model.busy == nil }
+    private var ready: Bool { !document.collage.items.isEmpty && model.busy == nil }
 
     private func note(_ text: String) -> some View {
         Text(text).font(.callout)
@@ -90,12 +97,12 @@ struct CollageWindow: View {
                                 .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color(nsColor: .windowBackgroundColor), lineWidth: 1))
                         }
                     }
-                    let n = document.collage.photos.count
-                    Text(n == 0 ? "No photos" : n == 1 ? "1 photo" : "\(n) photos")
+                    let n = document.collage.photos.count, texts = document.collage.items.count - n
+                    Text((n == 0 ? "No photos" : n == 1 ? "1 photo" : "\(n) photos") + (texts == 0 ? "" : texts == 1 ? ", 1 text" : ", \(texts) texts"))
                 }
             }
             .buttonStyle(ToolbarTextButtonStyle())
-            .toolTip("Photo list (⌥⌘L)")
+            .toolTip("Photos and texts (⌥⌘L)")
             .popover(isPresented: $model.showList, arrowEdge: .bottom) {
                 PhotoList(document: $document, model: model, add: { importing = true }).popoverSurface()
             }
@@ -104,6 +111,10 @@ struct CollageWindow: View {
         .withoutGlass()
         ToolbarItem(placement: .navigation) {
             icon("Add Photos", "plus", "Add photos (⇧⌘A)") { importing = true }.focusEffectDisabled()
+        }
+        .withoutGlass()
+        ToolbarItem(placement: .navigation) {
+            icon("Add Text", "textformat", "Add text to this sheet (⇧⌘T)", addText).disabled(model.busy != nil).focusEffectDisabled()
         }
         .withoutGlass()
         FlexibleToolbarSpace()
@@ -171,7 +182,7 @@ struct CollageWindow: View {
                     Image(systemName: "square.and.arrow.down.on.square").foregroundStyle(.secondary).accessibilityHidden(true)
                     Text("Drop photos here").font(.headline)
                 }
-                Text("JPEG, PNG, HEIC, WebP or TIFF").font(.callout).foregroundStyle(.secondary)
+                Text("JPEG, PNG, HEIC, WebP, GIF, SVG or TIFF").font(.callout).foregroundStyle(.secondary)
                 Button("Choose Files…") { importing = true }.controlSize(.large).padding(.top, 6)
             }
         }
@@ -186,16 +197,16 @@ struct CollageWindow: View {
     private var actions: WindowActions {
         let c = document.collage
         return WindowActions(
-            hasPhotos: ready, hasSelection: model.selection != nil && model.busy == nil, isCropping: model.cropping != nil,
+            hasPhotos: ready, hasSelection: model.selection != nil && model.busy == nil, hasText: model.selection.flatMap { c[$0]?.text } != nil, isCropping: model.cropping != nil,
             hasMovedBorders: c.dividers[c.key(model.page)] != nil, canGoBack: model.page > 0, canGoForward: model.page < c.pageCount - 1,
-            add: { importing = true }, export: export, print: printCollage,
-            crop: { model.cropping == nil ? startCrop() : endCrop() },
+            add: { importing = true }, addText: addText, export: export, print: printCollage,
+            crop: { model.cropping == nil ? open() : endCrop() },
             remove: {
                 guard let id = model.selection else { return }
                 model.cropping = nil
-                document.collage.photos.removeAll { $0.id == id }
+                document.collage.items.removeAll { $0.id == id }
             },
-            shuffle: { endCrop(); document.collage.photos.shuffle() },
+            shuffle: { endCrop(); document.collage.shufflePhotos() },
             resetBorders: { document.collage.dividers[c.key(model.page)] = nil },
             swap: { model.swap(by: $0, in: $document) },
             turnPage: turn,
@@ -203,11 +214,11 @@ struct CollageWindow: View {
             toggleList: { model.showList.toggle() }, zoom: { model.setZoom($0 == 0 ? 1 : model.zoom * $0) },
             landscape: $document.collage.settings.landscape,
             step: { by in
-                guard !c.photos.isEmpty else { return }
+                guard !c.items.isEmpty else { return }
                 endCrop()
-                let i = c.photos.firstIndex { $0.id == model.selection }.map { min(c.photos.count - 1, max(0, $0 + by)) } ?? 0
-                model.page = i / c.settings.perPage
-                model.selection = c.photos[i].id
+                let i = c.items.firstIndex { $0.id == model.selection }.map { min(c.items.count - 1, max(0, $0 + by)) } ?? 0
+                model.page = c.page(of: i)
+                model.selection = c.items[i].id
             },
             deselect: { endCrop(); model.selection = nil })
     }
@@ -217,8 +228,20 @@ struct CollageWindow: View {
         model.selection = nil
         model.page = min(max(0, model.page + by), document.collage.pageCount - 1)
     }
-    private func startCrop() {
-        if let p = document.collage.photos.first(where: { $0.id == model.selection }) { model.startCrop(p) }
+    /// Crops the chosen photo, or edits the chosen text.
+    private func open() {
+        guard let item = model.selection.flatMap({ document.collage[$0] }) else { return }
+        if let p = item.photo { model.startCrop(p) } else { model.editText(item.id) }
+    }
+    private func addText() {
+        endCrop()
+        guard model.busy == nil else { return }
+        guard document.collage.items.count < Limits.photos else { model.messages = ["A collage holds up to \(Limits.photos) photos and texts."]; return }
+        // It looks like the chosen text, if one is.
+        var t = model.selection.flatMap { document.collage[$0]?.text } ?? TextBlock()
+        (t.id, t.text) = (UUID(), "")
+        document.collage.insertText(t, page: model.page, after: model.selection)
+        model.editText(t.id)
     }
     private func endCrop() { model.endCrop(saveTo: $document) }
 
@@ -243,11 +266,11 @@ struct CollageWindow: View {
 
     private func read(_ jobs: [@Sendable () throws -> Photo], names: [String]) {
         guard !jobs.isEmpty else { return }
-        let have = document.collage.photos.count, bytes = document.collage.photos.reduce(0) { $0 + $1.data.count }
+        let have = document.collage.items.count, bytes = document.collage.photos.reduce(0) { $0 + $1.data.count }
         model.run("Adding photos…") {
             var photos: [Photo] = [], problems: [String] = [], total = bytes
             for (job, name) in zip(jobs, names) {
-                if have + photos.count >= Limits.photos { problems.append("A collage holds up to \(Limits.photos) photos. The rest were left out."); break }
+                if have + photos.count >= Limits.photos { problems.append("A collage holds up to \(Limits.photos) photos and texts. The rest were left out."); break }
                 do {
                     let p = try autoreleasepool { try job() }
                     total += p.data.count
@@ -259,7 +282,7 @@ struct CollageWindow: View {
         } done: { photos, problems in
             model.messages = problems
             endCrop()
-            if !photos.isEmpty { document.collage.photos += photos }
+            if !photos.isEmpty { document.collage.items += photos.map(Item.photo) }
         }
     }
 
@@ -277,12 +300,19 @@ struct CollageWindow: View {
 }
 
 extension WindowModel {
+    /// Chooses a text and puts the cursor in its field.
+    func editText(_ id: UUID) {
+        selection = id
+        open = .photo
+        wantsCursor = true
+        editText += 1
+    }
+    /// Ends the crop, and the typing.
     func endCrop(saveTo document: Binding<CollageDocument>) {
+        endTyping(saveTo: document)
         guard let id = cropping else { return }
         cropping = nil
-        if let i = document.wrappedValue.collage.photos.firstIndex(where: { $0.id == id }), document.wrappedValue.collage.photos[i].crop != draft {
-            document.wrappedValue.collage.photos[i].crop = draft
-        }
+        if let p = document.wrappedValue.collage[id]?.photo, p.crop != draft { document.wrappedValue.collage.update(id, photo: { $0.crop = draft }) }
     }
 }
 

@@ -39,8 +39,8 @@ struct MainApp: App {
 
 /// What the front window can do, for the menus.
 struct WindowActions {
-    var hasPhotos, hasSelection, isCropping, hasMovedBorders, canGoBack, canGoForward: Bool
-    var add, export, print, crop, remove, shuffle, resetBorders: () -> Void
+    var hasPhotos, hasSelection, hasText, isCropping, hasMovedBorders, canGoBack, canGoForward: Bool
+    var add, addText, export, print, crop, remove, shuffle, resetBorders: () -> Void
     var swap: (Int) -> Void
     var turnPage: (Int) -> Void
     var show: (BarItem) -> Void
@@ -72,6 +72,7 @@ struct AppCommands: Commands {
         CommandGroup(after: .newItem) {
             Divider()
             Button("Add Photos…") { actions?.add() }.keyboardShortcut("a", modifiers: [.command, .shift]).disabled(actions == nil)
+            Button("Add Text") { actions?.addText() }.keyboardShortcut("t", modifiers: [.command, .shift]).disabled(actions == nil)
         }
         CommandGroup(replacing: .printItem) {
             Button("Export…") { actions?.export() }.keyboardShortcut("e").disabled(!ready)
@@ -94,20 +95,20 @@ struct AppCommands: Commands {
             Button("Sheet…") { actions?.show(.sheet) }.keyboardShortcut("1").disabled(actions == nil)
             Button("Layout…") { actions?.show(.layout) }.keyboardShortcut("2").disabled(actions == nil)
             Button("Spacing…") { actions?.show(.spacing) }.keyboardShortcut("3").disabled(actions == nil)
-            Button("Selected Photo…") { actions?.show(.photo) }.keyboardShortcut("i").disabled(actions?.hasSelection != true)
+            Button("Selected Photo or Text…") { actions?.show(.photo) }.keyboardShortcut("i").disabled(actions?.hasSelection != true)
             Divider()
             if let landscape = actions?.landscape { Toggle("Landscape", isOn: landscape).keyboardShortcut("l", modifiers: [.command, .shift]) }
             Button("Shuffle") { actions?.shuffle() }.keyboardShortcut("r").disabled(!ready)
             Button("Reset Borders on This Sheet") { actions?.resetBorders() }.disabled(actions?.hasMovedBorders != true)
         }
-        CommandMenu("Photo") {
-            Button(actions?.isCropping == true ? "Finish Cropping" : "Crop") { actions?.crop() }
+        CommandMenu("Item") {
+            Button(actions?.isCropping == true ? "Finish Cropping" : actions?.hasText == true ? "Edit Text" : "Crop") { actions?.crop() }
                 .keyboardShortcut("c", modifiers: [.command, .option]).disabled(actions?.hasSelection != true)
             Button("Swap with Previous") { actions?.swap(-1) }.keyboardShortcut(.leftArrow, modifiers: [.command, .control]).disabled(actions?.hasSelection != true)
             Button("Swap with Next") { actions?.swap(1) }.keyboardShortcut(.rightArrow, modifiers: [.command, .control]).disabled(actions?.hasSelection != true)
             Divider()
-            Button("Next Photo") { actions?.step(1) }.keyboardShortcut("]", modifiers: [.command, .option]).disabled(!ready)
-            Button("Previous Photo") { actions?.step(-1) }.keyboardShortcut("[", modifiers: [.command, .option]).disabled(!ready)
+            Button("Next Item") { actions?.step(1) }.keyboardShortcut("]", modifiers: [.command, .option]).disabled(!ready)
+            Button("Previous Item") { actions?.step(-1) }.keyboardShortcut("[", modifiers: [.command, .option]).disabled(!ready)
             Button("Deselect") { actions?.deselect() }.keyboardShortcut("d", modifiers: [.command, .option]).disabled(actions?.hasSelection != true)
             Divider()
             Button("Remove from Collage") { actions?.remove() }.keyboardShortcut(.delete).disabled(actions?.hasSelection != true)
@@ -127,7 +128,7 @@ enum About {
         let center = NSMutableParagraphStyle()
         center.alignment = .center
         let plain: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: center]
-        let text = NSMutableAttributedString(string: "Photo collages for print or editing\nMade by Tom Bigelajzen\n", attributes: plain)
+        let text = NSMutableAttributedString(string: "Photo collages for print or editing\nMade by Tom Bigelajzen\nFonts: Heebo, Frank Ruhl Libre and Amatic SC (SIL Open Font License)\n", attributes: plain)
         for (i, (name, url)) in [("collage.tombigel.com", Links.site), ("tombigel.com", Links.author)].enumerated() {
             if i > 0 { text.append(NSAttributedString(string: " · ", attributes: plain)) }
             text.append(NSAttributedString(string: name, attributes: plain.merging([.link: url]) { $1 }))
@@ -139,12 +140,12 @@ enum About {
 
 struct ShortcutsView: View {
     private let rows: [(String, String)] = [
-        ("⇧⌘A", "Add photos"), ("⌘E", "Export"), ("⌘P", "Print"),
-        ("⌘1, ⌘2, ⌘3", "Sheet, Layout, Spacing"), ("⌘I", "The selected photo"), ("⇧⌘L", "Landscape"), ("⌘R", "Shuffle"),
-        ("⌘+ / ⌘−", "Zoom in, zoom out (or pinch)"), ("⌘0", "Zoom to fit"), ("⌥⌘L", "Photo list"), ("⌥⌘→ / ⌥⌘←", "Next, previous sheet"),
-        ("⌥⌘] / ⌥⌘[", "Next, previous photo"), ("⌥⌘C", "Crop (or double-click, or Return on a photo)"),
+        ("⇧⌘A", "Add photos"), ("⇧⌘T", "Add text"), ("⌘E", "Export"), ("⌘P", "Print"),
+        ("⌘1, ⌘2, ⌘3", "Sheet, Layout, Spacing"), ("⌘I", "The selected photo or text"), ("⇧⌘L", "Landscape"), ("⌘R", "Shuffle"),
+        ("⌘+ / ⌘−", "Zoom in, zoom out (or pinch)"), ("⌘0", "Zoom to fit"), ("⌥⌘L", "Photos and texts"), ("⌥⌘→ / ⌥⌘←", "Next, previous sheet"),
+        ("⌥⌘] / ⌥⌘[", "Next, previous photo or text"), ("⌥⌘C", "Crop a photo, edit a text (or double-click, or Return)"),
         ("Arrows, + −", "While cropping: move and zoom"), ("Return, Esc", "While cropping: done, or leave it as it was"),
-        ("⌃⌘→ / ⌃⌘←", "Swap the photo with the next or previous"), ("⌥⌘D", "Deselect"), ("⌘⌫", "Remove the photo"),
+        ("⌃⌘→ / ⌃⌘←", "Swap with the next or previous"), ("⌥⌘D", "Deselect"), ("⌘⌫", "Remove the photo or text"),
         ("⌘?", "Help"), ("⌘/", "Keyboard shortcuts"),
     ]
     var body: some View {
