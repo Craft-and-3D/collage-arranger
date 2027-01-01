@@ -42,11 +42,8 @@ struct CollageWindow: View {
             .onChange(of: document.collage) { _, new in
                 model.loadThumbs(new.photos)
                 model.page = min(model.page, new.pageCount - 1)
-                // Undo can take the layout away, and more photos can bring a sheet that uses it.
-                if let t = model.turn, t >= new.settings.layouts.count || (0..<new.pageCount).contains(where: { $0 % new.settings.layouts.count == t && new.settings.own[$0] == nil }) { model.turn = nil }
                 if let id = model.selection, new[id] == nil { model.selection = nil; model.cropping = nil }
             }
-            .onChange(of: model.page) { model.turn = nil }
             .onChange(of: model.selection) { old, _ in
                 model.play(nil)
                 if old != nil { model.endTyping(saveTo: $document) }
@@ -62,7 +59,7 @@ struct CollageWindow: View {
         }
         .overlay(alignment: .bottomTrailing) {
             if !document.collage.items.isEmpty {
-                ZoomControl(model: model, sheets: document.collage.pageCount, turn: turn).padding(.trailing, 18).padding(.bottom, 18)
+                ZoomControl(model: model, pages: document.collage.pageCount, turn: turn).padding(.trailing, 18).padding(.bottom, 18)
             }
         }
         .overlay(alignment: .topTrailing) { notifications }
@@ -116,7 +113,7 @@ struct CollageWindow: View {
         }
         .withoutGlass()
         ToolbarItem(placement: .navigation) {
-            icon("Add Text", "textformat", "Add text to this sheet (⇧⌘T)", addText).disabled(model.busy != nil).focusEffectDisabled()
+            icon("Add Text", "textformat", "Add text to this page (⇧⌘T)", addText).disabled(model.busy != nil).focusEffectDisabled()
         }
         .withoutGlass()
         FlexibleToolbarSpace()
@@ -200,7 +197,7 @@ struct CollageWindow: View {
         let c = document.collage
         return WindowActions(
             hasPhotos: ready, hasSelection: model.selection != nil && model.busy == nil, hasText: model.selection.flatMap { c[$0]?.text } != nil, isCropping: model.cropping != nil,
-            hasMovedBorders: c.dividers[c.key(model.page)] != nil, canGoBack: model.page > 0, canGoForward: model.page < c.pageCount - 1,
+            hasMovedBorders: c.hasMovedBorders(model.page), hasCrops: c.hasCrops(model.page), canGoBack: model.page > 0, canGoForward: model.page < c.pageCount - 1,
             add: { importing = true }, addText: addText, export: export, print: printCollage,
             crop: { model.cropping == nil ? open() : endCrop() },
             remove: {
@@ -209,7 +206,8 @@ struct CollageWindow: View {
                 document.collage.items.removeAll { $0.id == id }
             },
             shuffle: { endCrop(); document.collage.shufflePhotos() },
-            resetBorders: { document.collage.dividers[c.key(model.page)] = nil },
+            resetBorders: { document.collage.resetBorders(model.page) },
+            resetCrops: { model.cropping = nil; document.collage.resetCrops(model.page) },
             swap: { model.swap(by: $0, in: $document) },
             turnPage: turn,
             show: { item in BarItem.endEditing { model.open = model.open == item ? nil : item } },

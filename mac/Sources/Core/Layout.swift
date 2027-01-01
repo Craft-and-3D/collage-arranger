@@ -59,9 +59,16 @@ struct CaptionStyle: Equatable, Codable, Sendable {
     var color = "#333333"
 }
 
+/// A layout for every so many sheets, in place of the usual one.
+struct Alternating: Equatable, Sendable {
+    var every: Int
+    var layout: SheetLayout
+}
+
 struct Settings: Equatable, Sendable {
-    /// Take turns, sheet by sheet.
-    var layouts = [SheetLayout()]
+    /// Every sheet that has no other.
+    var base = SheetLayout()
+    var alternating: [Alternating] = []
     /// Sheets with a layout of their own, by number from 0.
     var own: [Int: SheetLayout] = [:]
     var width = 210.0, height = 297.0
@@ -71,10 +78,15 @@ struct Settings: Equatable, Sendable {
     var captions = CaptionStyle()
 
     var pageSize: (w: Double, h: Double) { landscape ? (height, width) : (width, height) }
-    func layout(_ page: Int) -> SheetLayout { own[page] ?? layouts[page % layouts.count] }
+    /// The alternating layout due on a sheet: the rarer one where several meet, and of equal ones the last.
+    func alternate(_ page: Int) -> Alternating? {
+        alternating.filter { (page + 1) % $0.every == 0 }.reduce(nil) { best, a in best.map { $0.every > a.every } == true ? best : a }
+    }
+    func layout(_ page: Int) -> SheetLayout { own[page] ?? alternate(page)?.layout ?? base }
 
     /// The items on each sheet, as positions in the whole list.
-    func sheets(_ items: Int) -> [Range<Int>] {
+    func sheets(_ items: Int) -> [Range<Int>] { Self.sheets(items, layout: layout) }
+    static func sheets(_ items: Int, layout: (Int) -> SheetLayout) -> [Range<Int>] {
         var out: [Range<Int>] = [], at = 0
         repeat {
             let to = min(items, at + layout(out.count).capacity)
@@ -84,6 +96,7 @@ struct Settings: Equatable, Sendable {
         return out
     }
 
+    static let every = 2...100
     static let sides = 50.0...1000.0, gaps = 0.0...10.0, margins = 0.0...20.0
 }
 

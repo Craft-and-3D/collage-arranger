@@ -28,7 +28,7 @@ struct Fixtures: Decodable {
 let fixtures = try JSONDecoder().decode(Fixtures.self, from: Data(contentsOf: root.appendingPathComponent("fixtures/layout.json")))
 for c in fixtures.layout {
     let i = c.input
-    let s = Settings(layouts: [SheetLayout(mode: i.mode, perPage: i.perPage, strips: i.strips)], width: i.width, height: i.height, landscape: i.landscape, gap: i.gap, margin: i.margin)
+    let s = Settings(base: SheetLayout(mode: i.mode, perPage: i.perPage, strips: i.strips), width: i.width, height: i.height, landscape: i.landscape, gap: i.gap, margin: i.margin)
     let on = Array(i.ratios[s.sheets(i.ratios.count)[c.page]])
     check(LayoutEngine.key(s, ratios: on, page: c.page) == c.key, "key: \(c.name)")
     let boxes = LayoutEngine.plan(s, s.layout(c.page), ratios: on, offsets: i.offsets ?? [:]).boxes
@@ -51,7 +51,8 @@ struct StoredLayout: Decodable {
     var layout: SheetLayout { SheetLayout(mode: mode, perPage: perPage ?? 9, strips: strips ?? 0, places: places ?? "") }
 }
 struct SheetFixtures: Decodable {
-    struct Flow: Decodable { var layouts: [StoredLayout], sheets: [String: StoredLayout], items: Int, ranges: [[Int]] }
+    struct Alternate: Decodable { var every: Int, layout: StoredLayout }
+    struct Flow: Decodable { var layout: StoredLayout, alternating: [Alternate], layouts: [StoredLayout], sheets: [String: StoredLayout], items: Int, ranges: [[Int]] }
     struct Case: Decodable { var name: String, layout: StoredLayout, page: Int, width, height, gap, margin: Double, ratios: [Double], offsets: [String: Double], key: String, boxes: [[Double]] }
     struct Text: Decodable { var text: String, font: TextFont, bold: Bool, size, width, height, fitted: Double, lines: [String] }
     struct Caption: Decodable {
@@ -63,8 +64,9 @@ struct SheetFixtures: Decodable {
 }
 let more = try JSONDecoder().decode(SheetFixtures.self, from: Data(contentsOf: root.appendingPathComponent("fixtures/sheets.json")))
 for (i, c) in more.flow.enumerated() {
-    let s = Settings(layouts: c.layouts.map(\.layout), own: Dictionary(uniqueKeysWithValues: c.sheets.map { (Int($0.key)!, $0.value.layout) }))
+    let s = Settings(base: c.layout.layout, alternating: c.alternating.map { Alternating(every: $0.every, layout: $0.layout.layout) }, own: Dictionary(uniqueKeysWithValues: c.sheets.map { (Int($0.key)!, $0.value.layout) }))
     check(s.sheets(c.items).map { [$0.lowerBound, $0.upperBound] } == c.ranges, "flow \(i): \(s.sheets(c.items))")
+    check(c.ranges.indices.map(s.layout) == c.layouts.map(\.layout), "flow \(i): which layout each sheet uses")
 }
 for c in more.layout {
     var s = Settings(width: c.width, height: c.height, gap: c.gap, margin: c.margin)
@@ -84,7 +86,7 @@ for c in more.text {
     }
 }
 for c in more.captions {
-    let s = Settings(layouts: [c.layout.layout], width: c.width, height: c.height, gap: c.gap, margin: c.margin), plan = LayoutEngine.plan(s, s.layouts[0], ratios: c.ratios)
+    let s = Settings(base: c.layout.layout, width: c.width, height: c.height, gap: c.gap, margin: c.margin), plan = LayoutEngine.plan(s, s.base, ratios: c.ratios)
     let out = Fonts.setter.captions(plan.boxes, captions: c.captions, ratios: c.ratios, style: CaptionStyle(font: c.style.font, size: c.style.size), lanes: c.layout.mode == .lanes)
     for (a, b) in zip(out, c.items) {
         check(near(a.box, b.box) && (a.caption == nil) == (b.caption == nil), "captions: \(c.name): \(a.box)")
@@ -140,10 +142,18 @@ for o in 1...8 {
 
 let photos = try [picture(900, 600, jpeg), picture(500, 700, "public.png"), picture(640, 480, "public.heic"), picture(300, 300, "public.tiff")].enumerated().map { try PhotoReader.read($1, name: "p\($0) <&>") }
 var c = Collage(items: photos.map(Item.photo))
-c.settings.layouts[0].perPage = 3
+c.settings.base.perPage = 3
 c.update(photos[1].id) { $0.crop = Crop(zoom: 2, x: 0.25, y: 0.75) }
 c.setOffset(6, edge: "band1", page: 0)
 check(c.pageCount == 2 && c.dividers.count == 1, "pages and dividers")
+do {
+    var d = c
+    check(d.hasCrops(0) && d.hasMovedBorders(0) && !d.hasCrops(1) && !d.hasMovedBorders(1), "the page that was changed by hand")
+    d.resetCrops(1); d.resetBorders(1)
+    check(d == c, "resetting another page changes nothing")
+    d.resetCrops(0); d.resetBorders(0)
+    check(!d.hasCrops(0) && !d.hasMovedBorders(0) && d.dividers.isEmpty, "a page goes back")
+}
 let pdf = try Renderer.pdf(c, title: "Trip")
 // JPEG bytes go in untouched (the scan data is there as it was).
 let clean = JPEG.withoutMetadata(photos[0].data)!
@@ -190,6 +200,11 @@ for c in cases {
         }
         let back = Collage(settings: p.settings, items: items, dividers: p.dividers ?? [:])
         let written = ProjectFile(back, files: p.entries.compactMap(\.file))
+        if let reads = c["reads"] as? [String: Any], let old = p.layouts {
+            check(old.count == 1 || p.settings.alternating.map(\.every) == [old.count], "\(name): alternating")
+            let want = try JSONDecoder().decode(ProjectFile.self, from: JSONSerialization.data(withJSONObject: (c["project"] as! [String: Any]).filter { $0.key != "layouts" }.merging(reads) { $1 })).settings
+            check(p.settings == want, "\(name): \(p.settings.base) \(p.settings.alternating) \(p.settings.own)")
+        }
         check(written.version == c["writes"] as! Int, "\(name): written as version \(written.version)")
         let again = try ProjectFile.decode(JSONEncoder().encode(written))
         check(again.settings == p.settings && again.entries.count == p.entries.count && again.entries.compactMap(\.block).map(\.text) == p.entries.compactMap(\.block).map(\.text), "\(name): reads back")
@@ -226,9 +241,9 @@ do {
     gif.frame = 1
     let title = TextBlock(text: "Summer שלום", font: .hand, bold: true, size: 40, color: "#102030", fill: "#ffee00")
     var c = Collage(items: [.photo(drawing), .photo(gif), .text(title), .photo(png)])
-    c.settings.layouts = [SheetLayout(mode: .places, places: "two-rows"), SheetLayout(mode: .grid, perPage: 2, strips: 1)]
+    (c.settings.base, c.settings.alternating) = (SheetLayout(mode: .places, places: "two-rows"), [Alternating(every: 2, layout: SheetLayout(mode: .grid, perPage: 2, strips: 1))])
     (c.settings.margin, c.settings.gap) = (0, 0)
-    check(c.pageCount == 2 && c.range(1) == 2..<4, "two layouts take turns")
+    check(c.pageCount == 2 && c.range(1) == 2..<4, "two layouts alternate")
 
     let pdf = try Renderer.pdf(c, title: "t"), doc = PDFDocument(data: pdf)!
     check(doc.page(at: 0)!.string?.contains("A drawing, with its caption") == true && doc.page(at: 1)!.string?.contains("Summer") == true, "text in the PDF: \(doc.page(at: 1)!.string ?? "")")
@@ -239,7 +254,7 @@ do {
     }
     for im in second { check(like(color(im, 0.02, 0.02), [255, 238, 0]) && like(color(im, 0.5, 0.8), [255, 0, 0]), "text background, first still") }
     var alone = Collage(items: [.photo(drawing)])
-    alone.settings.layouts = [SheetLayout(mode: .places, places: "one")]
+    alone.settings.base = SheetLayout(mode: .places, places: "one")
     check(try Renderer.pdf(alone, title: "t").range(of: Data("/Subtype /Image".utf8)) == nil, "the SVG stays vectors")
 
     let web = String(decoding: try WebPage.make(c, title: "t", dpi: 72), as: UTF8.self)

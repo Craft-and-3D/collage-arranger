@@ -23,10 +23,12 @@ shot() { # name, file or "", KEY=value…
   [[ -n $id ]] && screencapture -x -o -l"$id" "$OUT/$name.png" || { echo "no window for $name"; screencapture -x "$OUT/$name-screen.png"; }
   pkill -x CollageArranger; sleep 1
 }
-ALBUM=/tmp/Album.collage; cp "$HERE/../fixtures/web-album.collage" $ALBUM
+ALBUM=/tmp/Album.collage; python3 "$HERE/../tools/make-album.py" $ALBUM
 shot empty ""
 shot light "$DOC" COLLAGE_APPEARANCE=light
 shot layout "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SHEET=3 COLLAGE_OPEN_PANEL=layout
+shot alternating "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SHEET=2 COLLAGE_OPEN_PANEL=layout COLLAGE_MORE=1
+shot page "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SHEET=4 COLLAGE_OPEN_PANEL=page
 shot text "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SELECT=${TEXT_ITEM:-1}
 shot still "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SELECT=7
 shot sheet3 "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SHEET=3

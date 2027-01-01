@@ -27,11 +27,6 @@ struct Photo: Identifiable, Equatable, Sendable {
     static func == (a: Photo, b: Photo) -> Bool { a.id == b.id && a.crop == b.crop && a.name == b.name && a.caption == b.caption && a.frame == b.frame }
 }
 
-extension Settings {
-    /// Changes the layout of one turn, or a sheet's own.
-    mutating func setLayout(_ l: SheetLayout, turn: Int, own page: Int?) { if let page { own[page] = l } else { layouts[turn] = l } }
-}
-
 /// What fills a place: a photo or a text block.
 enum Item: Identifiable, Equatable, Sendable {
     case photo(Photo), text(TextBlock)
@@ -123,6 +118,11 @@ struct Collage: Equatable, Sendable {
         var mixed = photos.shuffled()
         items = items.map { $0.photo == nil ? $0 : .photo(mixed.removeLast()) }
     }
+    /// Whether a photo on the sheet was zoomed or moved in its place.
+    func hasCrops(_ page: Int) -> Bool { items[range(page)].contains { $0.photo.map { $0.crop != Crop() } ?? false } }
+    mutating func resetCrops(_ page: Int) { for item in items[range(page)] { update(item.id, photo: { $0.crop = Crop() }) } }
+    func hasMovedBorders(_ page: Int) -> Bool { dividers[key(page)] != nil }
+    mutating func resetBorders(_ page: Int) { dividers[key(page)] = nil }
     /// Puts a text on the sheet: after `chosen`, or in the free place. On a full sheet the last item moves on.
     mutating func insertText(_ t: TextBlock, page: Int, after chosen: UUID?) {
         let r = range(page), full = r.count >= settings.layout(page).capacity
@@ -134,12 +134,13 @@ struct Collage: Equatable, Sendable {
 
 enum Limits {
     static let photos = 500, photoBytes = 100 << 20, totalBytes = 1 << 30, pixels = 100_000_000, jsonBytes = 5 << 20, svgBytes = 20 << 20
-    static let text = 5000, caption = 300, layouts = 12
+    static let text = 5000, caption = 300, alternating = 8
 }
 
 /// project.json, either version.
 struct ProjectFile: Codable {
     struct Layout: Codable { var mode: LayoutMode; var perPage, strips: Int?; var places: String? }
+    struct Alternate: Codable { var every: Int; var layout: Layout }
     struct Paper: Codable { var width, height: Double; var landscape: Bool; var gap, margin: Double; var color: String }
     struct Entry: Codable {
         enum Kind: String, Codable { case photo, text }
@@ -153,10 +154,12 @@ struct ProjectFile: Codable {
     var version: Int
     var paper: Paper
     var dividers: [String: Offsets]?
-    // Version 1
     var layout: Layout?
+    // Version 1
     var photos: [Entry]?
     // Version 2
+    var alternating: [Alternate]?
+    /// In place of `layout` in files from before 1.1 was finished: layouts that took turns.
     var layouts: [Layout]?
     var sheets: [String: Layout]?
     var captions: CaptionStyle?
@@ -171,7 +174,7 @@ struct ProjectFile: Codable {
         guard head?.version == 1 || head?.version == 2 else { throw CollageError("It was made with a newer version of Collage Arranger.") }
         guard var p = try? JSONDecoder().decode(ProjectFile.self, from: data), p.isValid else { throw CollageError("Its settings are damaged.") }
         // One version's keys mean nothing in the other.
-        if p.version == 1 { (p.layouts, p.sheets, p.captions, p.items) = (nil, nil, nil, nil) } else { (p.layout, p.photos) = (nil, nil) }
+        if p.version == 1 { (p.alternating, p.layouts, p.sheets, p.captions, p.items) = (nil, nil, nil, nil, nil) } else { p.photos = nil }
         return p
     }
 
@@ -200,7 +203,13 @@ struct ProjectFile: Codable {
         if version == 1 {
             guard let layout, layoutOK(layout), photos != nil else { return false }
         } else {
-            guard let layouts, (1...Limits.layouts).contains(layouts.count), layouts.allSatisfy(layoutOK), items != nil,
+            if let layout {
+                let lines = alternating ?? []
+                guard layoutOK(layout), lines.count <= Limits.alternating, lines.allSatisfy({ Settings.every.contains($0.every) && layoutOK($0.layout) }) else { return false }
+            } else {
+                guard let layouts, (1...12).contains(layouts.count), layouts.allSatisfy(layoutOK) else { return false }
+            }
+            guard items != nil,
                   let captions, TextBlock.captionSizes.contains(captions.size), Self.isColor(captions.color),
                   (sheets ?? [:]).allSatisfy({ Self.all($0.key, "0|[1-9][0-9]{0,2}") && Int($0.key)! < 500 && layoutOK($0.value) }) else { return false }
         }
@@ -221,15 +230,23 @@ struct ProjectFile: Codable {
     var settings: Settings {
         var captions = captions ?? CaptionStyle()
         captions.color = captions.color.lowercased()
-        return Settings(layouts: (layouts ?? [layout].compactMap { $0 }).map(Self.sheet), own: Dictionary(uniqueKeysWithValues: (sheets ?? [:]).map { (Int($0.key)!, Self.sheet($0.value)) }),
+        var own = Dictionary(uniqueKeysWithValues: (sheets ?? [:]).map { (Int($0.key)!, Self.sheet($0.value)) })
+        var base = layout.map(Self.sheet) ?? SheetLayout(), lines = (alternating ?? []).map { Alternating(every: $0.every, layout: Self.sheet($0.layout)) }
+        if layout == nil, let turns = layouts?.map(Self.sheet), let first = turns.first {
+            // Every sheet keeps the layout it had.
+            let k = turns.count, had = own
+            (base, lines) = (first, k > 1 ? [Alternating(every: k, layout: turns[k - 1])] : [])
+            for n in Settings.sheets(entries.count, layout: { had[$0] ?? turns[$0 % k] }).indices where n < 500 && n % k >= 1 && n % k <= k - 2 && had[n] == nil { own[n] = turns[n % k] }
+        }
+        return Settings(base: base, alternating: lines, own: own,
                         width: paper.width, height: paper.height, landscape: paper.landscape, gap: paper.gap, margin: paper.margin, color: paper.color.lowercased(), captions: captions)
     }
 
     /// Version 1 when nothing needs version 2, so older copies of the app open it.
     /// `files` are the photos' names in the package, in order.
     init(_ c: Collage, files: [String]) {
-        let s = c.settings, only = s.layouts.count == 1 ? s.layouts[0].mode : .places
-        let old = (only == .masonry || only == .justified) && s.own.isEmpty && s.captions == CaptionStyle()
+        let s = c.settings
+        let old = (s.base.mode == .masonry || s.base.mode == .justified) && s.alternating.isEmpty && s.own.isEmpty && s.captions == CaptionStyle()
             && c.items.allSatisfy { i in i.photo.map { $0.caption.isEmpty && $0.frame == 0 } ?? false } && !files.contains { $0.lowercased().hasSuffix(".svg") }
         format = "collage"
         version = old ? 1 : 2
@@ -245,11 +262,11 @@ struct ProjectFile: Codable {
                 return Entry(type: .text, text: t.text, font: t.font, bold: t.bold, size: t.size, align: t.align, color: t.color, fill: t.fill)
             }
         }
+        layout = Self.stored(s.base)
         if old {
-            layout = Self.stored(s.layouts[0])
             photos = list
         } else {
-            layouts = s.layouts.map(Self.stored)
+            alternating = s.alternating.isEmpty ? nil : s.alternating.map { Alternate(every: $0.every, layout: Self.stored($0.layout)) }
             sheets = Dictionary(uniqueKeysWithValues: s.own.map { (String($0.key), Self.stored($0.value)) })
             captions = s.captions
             items = list

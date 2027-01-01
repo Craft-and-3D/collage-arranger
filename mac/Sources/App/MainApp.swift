@@ -39,13 +39,13 @@ struct MainApp: App {
 
 /// What the front window can do, for the menus.
 struct WindowActions {
-    var hasPhotos, hasSelection, hasText, isCropping, hasMovedBorders, canGoBack, canGoForward: Bool
-    var add, addText, export, print, crop, remove, shuffle, resetBorders: () -> Void
+    var hasPhotos, hasSelection, hasText, isCropping, hasMovedBorders, hasCrops, canGoBack, canGoForward: Bool
+    var add, addText, export, print, crop, remove, shuffle, resetBorders, resetCrops: () -> Void
     var swap: (Int) -> Void
     var turnPage: (Int) -> Void
     var show: (BarItem) -> Void
     var toggleList: () -> Void
-    /// Multiplies the zoom; 0 fits the sheet.
+    /// Multiplies the zoom; 0 fits the page.
     var zoom: (Double) -> Void
     var landscape: Binding<Bool>
     /// Selects the next or previous photo.
@@ -81,8 +81,8 @@ struct AppCommands: Commands {
         CommandGroup(after: .sidebar) {
             Button("Photo List") { actions?.toggleList() }.keyboardShortcut("l", modifiers: [.command, .option]).disabled(actions == nil)
             Divider()
-            Button("Next Sheet") { actions?.turnPage(1) }.keyboardShortcut(.rightArrow, modifiers: [.command, .option]).disabled(actions?.canGoForward != true)
-            Button("Previous Sheet") { actions?.turnPage(-1) }.keyboardShortcut(.leftArrow, modifiers: [.command, .option]).disabled(actions?.canGoBack != true)
+            Button("Next Page") { actions?.turnPage(1) }.keyboardShortcut(.rightArrow, modifiers: [.command, .option]).disabled(actions?.canGoForward != true)
+            Button("Previous Page") { actions?.turnPage(-1) }.keyboardShortcut(.leftArrow, modifiers: [.command, .option]).disabled(actions?.canGoBack != true)
         }
         CommandGroup(after: .toolbar) {
             Divider()
@@ -94,12 +94,15 @@ struct AppCommands: Commands {
         CommandMenu("Layout") {
             Button("Sheet…") { actions?.show(.sheet) }.keyboardShortcut("1").disabled(actions == nil)
             Button("Layout…") { actions?.show(.layout) }.keyboardShortcut("2").disabled(actions == nil)
-            Button("Spacing…") { actions?.show(.spacing) }.keyboardShortcut("3").disabled(actions == nil)
+            Button("Page…") { actions?.show(.page) }.keyboardShortcut("3").disabled(actions == nil)
+            Button("Spacing…") { actions?.show(.spacing) }.keyboardShortcut("4").disabled(actions == nil)
             Button("Selected Photo or Text…") { actions?.show(.photo) }.keyboardShortcut("i").disabled(actions?.hasSelection != true)
             Divider()
             if let landscape = actions?.landscape { Toggle("Landscape", isOn: landscape).keyboardShortcut("l", modifiers: [.command, .shift]) }
             Button("Shuffle") { actions?.shuffle() }.keyboardShortcut("r").disabled(!ready)
-            Button("Reset Borders on This Sheet") { actions?.resetBorders() }.disabled(actions?.hasMovedBorders != true)
+            Divider()
+            Button("Reset Borders on This Page") { actions?.resetBorders() }.disabled(actions?.hasMovedBorders != true)
+            Button("Reset Crops on This Page") { actions?.resetCrops() }.disabled(actions?.hasCrops != true)
         }
         CommandMenu("Item") {
             Button(actions?.isCropping == true ? "Finish Cropping" : actions?.hasText == true ? "Edit Text" : "Crop") { actions?.crop() }
@@ -141,8 +144,8 @@ enum About {
 struct ShortcutsView: View {
     private let rows: [(String, String)] = [
         ("⇧⌘A", "Add photos"), ("⇧⌘T", "Add text"), ("⌘E", "Export"), ("⌘P", "Print"),
-        ("⌘1, ⌘2, ⌘3", "Sheet, Layout, Spacing"), ("⌘I", "The selected photo or text"), ("⇧⌘L", "Landscape"), ("⌘R", "Shuffle"),
-        ("⌘+ / ⌘−", "Zoom in, zoom out (or pinch)"), ("⌘0", "Zoom to fit"), ("⌥⌘L", "Photos and texts"), ("⌥⌘→ / ⌥⌘←", "Next, previous sheet"),
+        ("⌘1 to ⌘4", "Sheet, Layout, Page, Spacing"), ("⌘I", "The selected photo or text"), ("⇧⌘L", "Landscape"), ("⌘R", "Shuffle"),
+        ("⌘+ / ⌘−", "Zoom in, zoom out (or pinch)"), ("⌘0", "Zoom to fit"), ("⌥⌘L", "Photos and texts"), ("⌥⌘→ / ⌥⌘←", "Next, previous page"),
         ("⌥⌘] / ⌥⌘[", "Next, previous photo or text"), ("⌥⌘C", "Crop a photo, edit a text (or double-click, or Return)"),
         ("Arrows, + −", "While cropping: move and zoom"), ("Return, Esc", "While cropping: done, or leave it as it was"),
         ("⌃⌘→ / ⌃⌘←", "Swap with the next or previous"), ("⌥⌘D", "Deselect"), ("⌘⌫", "Remove the photo or text"),

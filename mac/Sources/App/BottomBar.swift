@@ -6,18 +6,19 @@ import AppKit
 import SwiftUI
 
 enum BarItem: String, CaseIterable, Identifiable {
-    case sheet, layout, spacing
+    case sheet, layout, page, spacing
     /// The selected photo's or text's capsule.
     case photo
     var id: String { rawValue }
 
     /// The settings pills, in order.
-    static let settings: [BarItem] = [.sheet, .layout, .spacing]
+    static let settings: [BarItem] = [.sheet, .layout, .page, .spacing]
 
     var title: String {
         switch self {
         case .sheet: "Sheet"
         case .layout: "Layout"
+        case .page: "Page"
         case .spacing: "Spacing"
         case .photo: "This photo"
         }
@@ -60,6 +61,7 @@ struct BottomBar: View {
     @Bindable var model: WindowModel
     @State private var mover = PanelMover()
     @State private var positions = PanelPositions.shared
+    @State private var width: CGFloat = 1200
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let edgeInset: CGFloat = 18
@@ -70,7 +72,11 @@ struct BottomBar: View {
 
     private var s: Settings { (model.live ?? document.collage).settings }
     private var selected: Item? { model.selection.flatMap { document.collage[$0] } }
-    private func title(_ item: BarItem) -> String { item == .photo && selected?.text != nil ? "This text" : item.title }
+    private func title(_ item: BarItem) -> String {
+        item == .photo && selected?.text != nil ? "This text" : item == .page ? "Page \(model.page + 1)" : item.title
+    }
+    /// Icons alone when the values would run into the zoom control.
+    private var showsValues: Bool { width >= (selected == nil ? 900 : 1140) }
 
     var body: some View {
         bar
@@ -93,7 +99,7 @@ struct BottomBar: View {
             }
             .background {
                 GeometryReader { proxy in
-                    Color.clear.onChange(of: proxy.size, initial: true) { mover.geometry.canvas = proxy.size }
+                    Color.clear.onChange(of: proxy.size, initial: true) { mover.geometry.canvas = proxy.size; width = proxy.size.width }
                 }
             }
             // Selecting a photo opens its panel, unless a second click starts cropping it;
@@ -147,11 +153,9 @@ struct BottomBar: View {
     private func value(_ item: BarItem) -> String {
         switch item {
         case .sheet: "\(Paper.of(s)?.name ?? "\(mm(s.width)) × \(mm(s.height)) mm") \(s.landscape ? "landscape" : "portrait")"
-        case .layout: { l in
-            let turns = s.own[model.page] != nil ? "This sheet: " : s.layouts.count > 1 ? "\(LayoutPanel.letters[model.page % s.layouts.count]): " : ""
-            return turns + l.name + (l.mode == .places ? "" : " · \(l.perPage) per sheet")
-        }(s.layout(model.page))
-        case .spacing: "Gap \(s.gap > 0 ? "\(mm(s.gap)) mm" : "off"), margin \(s.margin > 0 ? "\(mm(s.margin)) mm" : "off")"
+        case .layout: s.base.name + (s.base.mode == .places ? "" : ", \(s.base.perPage)")
+        case .page: "Page \(model.page + 1)"
+        case .spacing: "Gap \(mm(s.gap)), margin \(mm(s.margin))"
         case .photo: ""
         }
     }
@@ -164,7 +168,7 @@ struct BottomBar: View {
     private func button<Icon: View>(_ item: BarItem, value: String, @ViewBuilder icon: @escaping () -> Icon) -> some View {
         // A click on the open panel's button keeps it open; Escape, a click on the canvas or
         // the menu command close it.
-        BarPill(label: title(item), value: value, isOpen: model.open == item, action: { setOpen(item) }, icon: icon)
+        BarPill(label: title(item), value: value, isOpen: model.open == item, showsValue: showsValues, action: { setOpen(item) }, icon: icon)
             .anchorPreference(key: BarButtonAnchors.self, value: .bounds) { [item: $0] }
     }
 
@@ -185,7 +189,7 @@ struct BottomBar: View {
             // Pins the alignment line to the canvas corner, so the guides below are canvas
             // positions. (It draws nothing and takes no clicks.)
             Color.clear.frame(width: size.width, height: size.height)
-            panelBody(item)
+            panelBody(item, limit: size.height - barRoom.bottom - caret.height - Self.caretGap - 44)
                 .alignmentGuide(.leading) { d in
                     if let spot { return -moved.origin(spot, size: CGSize(width: d.width, height: d.height)).x }
                     return -max(m, min(button.midX - d.width / 2, size.width - d.width - m))
@@ -206,10 +210,10 @@ struct BottomBar: View {
         .transition(.opacity)
     }
 
-    private func panelBody(_ item: BarItem) -> some View {
+    private func panelBody(_ item: BarItem, limit: CGFloat) -> some View {
         VStack(spacing: 0) {
             PanelHeader(key: item.rawValue, title: title(item), mover: mover)
-            content(item).frame(width: item.width)
+            content(item, limit: limit).frame(width: item.width)
         }
         .fixedSize()
         .background { PanelBackground() }
@@ -222,10 +226,11 @@ struct BottomBar: View {
         .measuredPanelFrame()
     }
 
-    @ViewBuilder private func content(_ item: BarItem) -> some View {
+    @ViewBuilder private func content(_ item: BarItem, limit: CGFloat) -> some View {
         switch item {
         case .sheet: SheetPanel(document: $document)
-        case .layout: LayoutPanel(document: $document, model: model)
+        case .layout: UpTo(limit: limit) { LayoutPanel(document: $document, model: model) { setOpen(.page) } }
+        case .page: UpTo(limit: limit) { PagePanel(document: $document, model: model) }
         case .spacing: SpacingPanel(document: $document, model: model)
         case .photo:
             if let p = selected?.photo { PhotoPanel(document: $document, model: model, photo: p).id(p.id) }
@@ -323,123 +328,146 @@ extension SheetLayout {
     }
 }
 
-/// The layouts that take turns, this sheet's own, and what the chosen one does.
+extension SheetLayout {
+    /// For menus and for telling what is chosen: the mode, or the arrangement.
+    var kind: String { mode == .places ? "places:" + places : mode.rawValue }
+    /// Another kind of layout, with this one's numbers where it has any.
+    func changed(to kind: String) -> SheetLayout {
+        if kind.hasPrefix("places:") { return SheetLayout(mode: .places, places: String(kind.dropFirst(7))) }
+        return SheetLayout(mode: LayoutMode(rawValue: kind) ?? .masonry, perPage: mode == .places ? 9 : perPage, strips: mode == .places ? 0 : strips)
+    }
+    /// A start for an alternating layout that looks different from this one.
+    var another: SheetLayout { kind == "places:one" ? SheetLayout(mode: .grid, perPage: 4) : SheetLayout(mode: .places, places: "one") }
+}
+
+/// The layout of every page, and the ones that alternate with it.
 private struct LayoutPanel: View {
     @Binding var document: CollageDocument
     @Bindable var model: WindowModel
-    static let letters = Array("ABCDEFGHIJKL").map(String.init)
+    /// Opens the Page panel.
+    var showPage: () -> Void
 
     private var s: Settings { document.collage.settings }
-    private var own: Bool { model.turn == nil && s.own[model.page] != nil }
-    private var at: Int { min(model.turn ?? model.page % s.layouts.count, s.layouts.count - 1) }
-    private var layout: Binding<SheetLayout> {
-        Binding(get: { own ? s.own[model.page]! : s.layouts[at] },
-                set: { l in if l != layout.wrappedValue { document.collage.settings.setLayout(l, turn: at, own: own ? model.page : nil) } })
-    }
-
-    private var note: String {
-        if own { return "Sheet \(model.page + 1) has a layout of its own." }
-        if model.turn != nil { return "No sheet uses layout \(Self.letters[at]) yet." }
-        if s.layouts.count > 1 { return "Sheets take turns: \(Self.letters.prefix(s.layouts.count).joined(separator: ", ")), then again. This is \(Self.letters[at])." }
-        return "Every sheet uses this layout. Add another and sheets take turns."
-    }
 
     var body: some View {
-        let c = document.collage, l = layout.wrappedValue
         Form {
             Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 5) {
-                        Text("Layouts")
+                if s.own[model.page] != nil {
+                    HStack {
+                        note("Page \(model.page + 1) has its own layout.")
                         Spacer(minLength: 4)
-                        ForEach(s.layouts.indices, id: \.self) { i in chip(i) }
-                        if s.layouts.count < Limits.layouts {
-                            Button(action: add) { Image(systemName: "plus").frame(width: 22, height: 22) }
-                                .buttonStyle(RingedPlainButtonStyle(cornerRadius: 6)).help("Add a layout, so sheets take turns").accessibilityLabel("Add a layout, so sheets take turns")
-                        }
+                        Button("Page Options", action: showPage).buttonStyle(.link)
                     }
-                    Text(note).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                } else if let a = s.alternate(model.page) {
+                    note("Page \(model.page + 1) uses the alternating layout for every \(a.every) pages.")
                 }
-                Toggle("Different layout on this sheet", isOn: Binding(get: { own }, set: { on in
-                    let now = layout.wrappedValue
-                    model.turn = nil
-                    document.collage.settings.own[model.page] = on ? now : nil
+                LayoutPicker(layout: $document.collage.settings.base, more: $model.moreLayouts)
+            }
+            Section {
+                Toggle("Alternating layouts", isOn: Binding(get: { !s.alternating.isEmpty }, set: { on in
+                    if !on { model.spare = s.alternating }
+                    document.collage.settings.alternating = !on ? [] : model.spare.isEmpty ? [Alternating(every: 2, layout: s.base.another)] : model.spare
                 }))
-            }
-            Section {
-                VStack(spacing: 6) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
-                        ForEach(LayoutMode.flows, id: \.self) { mode in
-                            pick(SheetLayout(mode: mode, perPage: l.mode == .places ? 9 : l.perPage, strips: l.mode == .places ? 0 : l.strips), now: l, title: mode == .lanes ? "Whole" : SheetLayout(mode: mode).name)
-                        }
+                ForEach(s.alternating.indices, id: \.self) { i in AlternatingRow(document: $document, index: i) }
+                if !s.alternating.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if s.alternating.count < Limits.alternating { Button("Add Layout Every…", action: add) }
+                        let e = s.alternating[0].every
+                        note(s.alternating.count > 1 ? "On a page where two meet, the rarer one is used." : "That is pages \(e), \(2 * e), \(3 * e) and so on.")
                     }
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 6), spacing: 6) {
-                        ForEach(Arrangement.all) { a in pick(SheetLayout(mode: .places, places: a.id), now: l) }
-                    }
-                }
-                if l.mode == .places {
-                    LabeledContent("Places", value: "\(l.name), \(l.capacity)")
-                } else {
-                    LabeledContent("Photos per sheet") {
-                        NumberBox(title: "Photos per sheet", value: Binding(get: { Double(layout.wrappedValue.perPage) }, set: { layout.wrappedValue.perPage = Int($0.rounded()) }),
-                                  range: 1...100, step: 1, show: { String(Int($0.rounded())) }, read: { Double($0.filter(\.isNumber)) }, width: 52)
-                    }
-                    Picker(l.mode == .justified ? "Rows" : "Columns", selection: layout.strips) {
-                        Text("Automatic").tag(0)
-                        ForEach(1...10, id: \.self) { Text(String($0)).tag($0) }
-                    }
-                }
-                if s.layouts.count > 1, !own {
-                    Button("Remove This Layout", role: .destructive) {
-                        let i = at
-                        model.turn = nil
-                        document.collage.settings.layouts.remove(at: i)
-                    }
-                }
-            }
-            Section {
-                HStack {
-                    Button("Shuffle") { document.collage.shufflePhotos() }.disabled(c.photos.count < 2)
-                    Spacer()
-                    Button("Reset Borders") { document.collage.dividers[c.key(model.page)] = nil }
-                        .disabled(c.dividers[c.key(model.page)] == nil)
-                        .help("Put this sheet's borders back where the layout had them")
                 }
             }
         }
         .popoverForm()
     }
 
-    /// Shows a turn's layout, on the first sheet that uses it.
-    private func show(_ i: Int) {
-        let c = document.collage
-        if let n = (0..<c.pageCount).first(where: { $0 % c.settings.layouts.count == i && c.settings.own[$0] == nil }) {
-            if model.page % c.settings.layouts.count != i || c.settings.own[model.page] != nil { model.page = n }
-            model.turn = nil
-        } else { model.turn = i }
+    private func note(_ text: String) -> some View {
+        Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
     private func add() {
-        let now = layout.wrappedValue
-        document.collage.settings.layouts.append(now)
-        show(document.collage.settings.layouts.count - 1)
+        let every = Settings.every.first { n in !s.alternating.contains { $0.every == n } } ?? 2
+        document.collage.settings.alternating.append(Alternating(every: every, layout: s.base.another))
+    }
+}
+
+/// "Every 3 pages: Grid", with a button that removes it.
+private struct AlternatingRow: View {
+    @Binding var document: CollageDocument
+    let index: Int
+
+    /// Reading stays safe while a removed row goes away.
+    private var line: Binding<Alternating> {
+        Binding(get: { let all = document.collage.settings.alternating; return all.indices.contains(index) ? all[index] : Alternating(every: 2, layout: SheetLayout()) },
+                set: { v in if document.collage.settings.alternating.indices.contains(index), v != line.wrappedValue { document.collage.settings.alternating[index] = v } })
     }
 
-    private func chip(_ i: Int) -> some View {
-        let on = !own && i == at
-        return Button { show(i) } label: {
-            Text(Self.letters[i]).font(.system(size: 12, weight: .semibold)).frame(width: 22, height: 22)
-                .foregroundStyle(on ? AnyShapeStyle(Color(nsColor: .alternateSelectedControlTextColor)) : AnyShapeStyle(.primary))
-                .background(on ? Color.accentColor : Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+    var body: some View {
+        HStack(spacing: 6) {
+            Text("Every")
+            NumberBox(title: "Every how many pages", value: Binding(get: { Double(line.wrappedValue.every) }, set: { line.wrappedValue.every = Int($0.rounded()) }),
+                      range: 2...100, step: 1, show: { String(Int($0.rounded())) }, read: { Double($0.filter(\.isNumber)) }, width: 40)
+            Text("pages")
+            Picker("Alternating layout \(index + 1)", selection: Binding(get: { line.wrappedValue.layout.kind }, set: { line.wrappedValue.layout = line.wrappedValue.layout.changed(to: $0) })) {
+                ForEach(LayoutMode.flows, id: \.self) { Text(SheetLayout(mode: $0).name).tag(SheetLayout(mode: $0).kind) }
+                Divider()
+                ForEach(Arrangement.all) { a in Text(a.name).tag("places:" + a.id) }
+            }
+            .labelsHidden().frame(maxWidth: .infinity)
+            Button { document.collage.settings.alternating.remove(at: index) } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).frame(width: 20, height: 20) }
+                .buttonStyle(RingedPlainButtonStyle(cornerRadius: 5)).foregroundStyle(.secondary)
+                .help("Remove").accessibilityLabel("Remove alternating layout \(index + 1)")
         }
-        .buttonStyle(RingedPlainButtonStyle(cornerRadius: 6))
-        .help(s.layouts[i].name)
-        .accessibilityLabel("Layout \(Self.letters[i]), \(s.layouts[i].name)")
-        .accessibilityAddTraits(on ? .isSelected : [])
+        if line.wrappedValue.layout.mode != .places { PerPageRow(layout: line.layout) }
+    }
+}
+
+private struct PerPageRow: View {
+    @Binding var layout: SheetLayout
+    var body: some View {
+        LabeledContent("Photos per page") {
+            NumberBox(title: "Photos per page", value: Binding(get: { Double(layout.perPage) }, set: { layout.perPage = Int($0.rounded()) }),
+                      range: 1...100, step: 1, show: { String(Int($0.rounded())) }, read: { Double($0.filter(\.isNumber)) }, width: 52)
+        }
+    }
+}
+
+/// The common layouts on one line, the set arrangements under More Layouts, and the numbers of the chosen one.
+private struct LayoutPicker: View {
+    @Binding var layout: SheetLayout
+    @Binding var more: Bool
+
+    var body: some View {
+        VStack(spacing: 6) {
+            grid(4) { ForEach(LayoutMode.flows, id: \.self) { mode in pick(layout.changed(to: mode.rawValue), title: mode == .lanes ? "Whole" : SheetLayout(mode: mode).name) } }
+            Button { more.toggle() } label: {
+                HStack(spacing: 8) {
+                    Text("More layouts")
+                    Spacer(minLength: 4)
+                    if layout.mode == .places { Text(layout.name).fontWeight(.medium).foregroundStyle(Color.accentColor) }
+                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary).rotationEffect(.degrees(more ? 180 : 0))
+                }
+                .padding(.vertical, 5).contentShape(Rectangle())
+            }
+            .buttonStyle(RingedPlainButtonStyle(cornerRadius: 6))
+            .accessibilityValue((layout.mode == .places ? layout.name + ", " : "") + (more ? "open" : "closed"))
+            if more { grid(6) { ForEach(Arrangement.all) { a in pick(SheetLayout(mode: .places, places: a.id)) } } }
+        }
+        if layout.mode != .places {
+            PerPageRow(layout: $layout)
+            Picker(layout.mode == .justified ? "Rows" : "Columns", selection: $layout.strips) {
+                Text("Automatic").tag(0)
+                ForEach(1...10, id: \.self) { Text(String($0)).tag($0) }
+            }
+        }
     }
 
-    private func pick(_ l: SheetLayout, now: SheetLayout, title: String? = nil) -> some View {
-        let on = l.mode == now.mode && l.places == now.places
-        return Button { if !on { layout.wrappedValue = l } } label: {
+    private func grid<C: View>(_ columns: Int, @ViewBuilder _ content: () -> C) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: columns), spacing: 6, content: content)
+    }
+
+    private func pick(_ l: SheetLayout, title: String? = nil) -> some View {
+        let on = l.kind == layout.kind
+        return Button { if !on { layout = l } } label: {
             VStack(spacing: 3) {
                 LayoutIcon(layout: l).frame(width: 30, height: 24)
                 if let title { Text(title).font(.system(size: 11)).lineLimit(1) }
@@ -452,6 +480,64 @@ private struct LayoutPanel: View {
         .help(l.name)
         .accessibilityLabel(l.name)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// What is set for the page that shows: its own layout, and a way back from what was moved by hand.
+private struct PagePanel: View {
+    @Binding var document: CollageDocument
+    @Bindable var model: WindowModel
+
+    var body: some View {
+        let c = document.collage, page = model.page, borders = c.hasMovedBorders(page), crops = c.hasCrops(page)
+        Form {
+            Section {
+                Toggle("Different layout on this page", isOn: Binding(get: { c.settings.own[page] != nil }, set: { on in
+                    document.collage.settings.own[page] = on ? c.settings.layout(page) : nil
+                }))
+                if c.settings.own[page] != nil {
+                    LayoutPicker(layout: Binding(get: { document.collage.settings.layout(page) }, set: { document.collage.settings.own[page] = $0 }), more: $model.morePageLayouts)
+                }
+            }
+            if borders || crops {
+                Section {
+                    HStack {
+                        if borders {
+                            Button("Reset Borders") { document.collage.resetBorders(page) }.help("Put this page’s borders back where the layout had them")
+                        }
+                        Spacer(minLength: 0)
+                        if crops {
+                            Button("Reset Crops") { document.collage.resetCrops(page) }.help("Put this page’s photos back to no zoom, centered")
+                        }
+                    }
+                }
+            }
+        }
+        .popoverForm()
+    }
+}
+
+/// Its content, or the content in a scroll view when it is higher than `limit`.
+private struct UpTo<Content: View>: View {
+    let limit: CGFloat
+    @ViewBuilder let content: () -> Content
+
+    private struct Cap: Layout {
+        let limit: CGFloat
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: limit)) ?? .zero
+        }
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        }
+    }
+    var body: some View {
+        Cap(limit: limit) {
+            ViewThatFits(in: .vertical) {
+                content()
+                ScrollView(.vertical) { content() }
+            }
+        }
     }
 }
 
@@ -671,7 +757,7 @@ private struct PhotoPanel: View {
     }
 }
 
-/// All the photos and texts, in order. Click one to go to its sheet.
+/// All the photos and texts, in order. Click one to go to its page.
 struct PhotoList: View {
     @Binding var document: CollageDocument
     @Bindable var model: WindowModel
@@ -694,6 +780,8 @@ struct PhotoList: View {
             HStack {
                 Button("Add Photos…") { model.showList = false; add() }.buttonStyle(.link)
                 Spacer()
+                Button("Shuffle") { document.collage.shufflePhotos() }.buttonStyle(.link).disabled(c.photos.count < 2)
+                Spacer()
                 Button("Remove All") { model.cropping = nil; document.collage.items = [] }.buttonStyle(.link).disabled(c.items.isEmpty)
             }
         }
@@ -714,7 +802,7 @@ struct PhotoList: View {
         }
         .buttonStyle(RingedPlainButtonStyle(cornerRadius: 6))
         .help(p.name)
-        .accessibilityLabel("\(document.collage.label(p)), sheet \(document.collage.page(of: i) + 1)")
+        .accessibilityLabel("\(document.collage.label(p)), page \(document.collage.page(of: i) + 1)")
         .contextMenu { Button("Remove") { document.collage.items.removeAll { $0.id == p.id } } }
     }
 }
@@ -742,6 +830,12 @@ struct BarIcon: View {
                 for r in [rect(2.5, 2.5, 5.5, 8, 1), rect(2.5, 13, 5.5, 2.5, 1), rect(10.5, 2.5, 5, 3.5, 1), rect(10.5, 8.5, 5, 7, 1)] {
                     ctx.stroke(r, with: ink, style: style)
                 }
+            case .page:
+                ctx.stroke(rect(4, 1.75, 10, 14.5, 1), with: ink, style: style)
+                ctx.stroke(rect(6.5, 5, 5, 4.5, 0.5), with: ink, style: style)
+                var p = Path()
+                p.move(to: CGPoint(x: 6.5, y: 12.5)); p.addLine(to: CGPoint(x: 11.5, y: 12.5))
+                ctx.stroke(p, with: ink, style: style)
             case .spacing:
                 ctx.stroke(rect(5, 5, 8, 8, 1), with: ink, style: style)
                 ctx.stroke(rect(2, 2, 14, 14, 2), with: ink, style: StrokeStyle(lineWidth: 1.4, dash: [2, 2]))
@@ -753,22 +847,22 @@ struct BarIcon: View {
     }
 }
 
-/// Bottom right: the sheet pager (with more than one sheet) and the zoom as a percentage of
+/// Bottom right: the page turner (with more than one page) and the zoom as a percentage of
 /// real size, with a menu.
 struct ZoomControl: View {
     @Bindable var model: WindowModel
-    let sheets: Int
+    let pages: Int
     var turn: (Int) -> Void
 
     var body: some View {
         HStack(spacing: 2) {
-            if sheets > 1 {
+            if pages > 1 {
                 Button { turn(-1) } label: { Image(systemName: "chevron.left").frame(width: 24, height: 28) }
-                    .disabled(model.page == 0).accessibilityLabel("Previous sheet")
-                Text("\(model.page + 1) / \(sheets)").monospacedDigit().foregroundStyle(.primary.opacity(0.85))
-                    .accessibilityLabel("Sheet \(model.page + 1) of \(sheets)")
+                    .disabled(model.page == 0).accessibilityLabel("Previous page")
+                Text("\(model.page + 1) / \(pages)").monospacedDigit().foregroundStyle(.primary.opacity(0.85))
+                    .accessibilityLabel("Page \(model.page + 1) of \(pages)")
                 Button { turn(1) } label: { Image(systemName: "chevron.right").frame(width: 24, height: 28) }
-                    .disabled(model.page >= sheets - 1).accessibilityLabel("Next sheet")
+                    .disabled(model.page >= pages - 1).accessibilityLabel("Next page")
                 Divider().frame(height: 18).padding(.horizontal, 4)
             }
             Menu {

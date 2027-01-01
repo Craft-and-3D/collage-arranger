@@ -2,9 +2,9 @@
 
 **Drop in your photos. Print the collage.**
 
-A small Mac app and web app that lays out photos on a sheet, for printing or for editing further.
+A small Mac app and web app that lays out photos on pages, for printing or for editing further.
 
-- Columns (masonry), rows (justified), a grid, whole uncropped photos, or 12 set arrangements. The same on every sheet, taking turns, or different on one sheet. As many photos per sheet as you like, on as many sheets as it takes.
+- Columns (masonry), rows (justified), a grid, whole uncropped photos, or 12 set arrangements. One layout for all pages, others that alternate with it, or a different one on a single page. As many photos per page as you like, on as many pages as it takes.
 - Drag the borders, swap photos, crop in place.
 - Text blocks and captions, SVG pictures, and animated images that print as the still you choose.
 - Prints at the exact sheet size. Exports PDF, JPEG, PNG and HTML.

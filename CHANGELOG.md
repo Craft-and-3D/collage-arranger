@@ -3,7 +3,7 @@
 ## 1.1.0 (not released)
 
 - More layouts: an even grid, columns of whole uncropped photos, and 12 set arrangements such as one large photo with three below.
-- Layouts can take turns from sheet to sheet, and any sheet can have a layout of its own.
+- One layout for all pages, others that alternate with it (every 2 pages, every 5, and so on), and a layout of its own for any page. The new Page panel has that, and puts a page's moved borders and crops back.
 - Text blocks in three fonts (Latin and Hebrew), and captions under photos. Text stays real text in PDF and HTML.
 - SVG pictures, as shapes in the Mac app's PDFs.
 - Animated GIF, PNG and WebP: choose the still that prints; the HTML export moves.

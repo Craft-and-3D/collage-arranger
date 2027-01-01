@@ -17,8 +17,11 @@ final class WindowModel {
     /// The bar's open panel. (COLLAGE_OPEN_PANEL opens one at launch, for screenshots.)
     var open = ProcessInfo.processInfo.environment["COLLAGE_OPEN_PANEL"].flatMap(BarItem.init(rawValue:))
     var showList = false
-    /// The layout being changed, when no sheet uses it yet; else the sheet's own or its turn.
-    var turn: Int?
+    /// The set arrangements are folded away until they are asked for: for all pages, and for one. (COLLAGE_MORE=1 for screenshots.)
+    var moreLayouts = ProcessInfo.processInfo.environment["COLLAGE_MORE"] != nil
+    var morePageLayouts = ProcessInfo.processInfo.environment["COLLAGE_MORE"] != nil
+    /// The alternating layouts as they were when the switch went off.
+    var spare: [Alternating] = []
     /// Text being typed; the document changes when the typing pauses, so undo goes by phrases.
     private(set) var typing: (id: UUID, text: String)?
     /// Bumped to put the cursor in the chosen text's field.
