@@ -22,7 +22,7 @@ enum BarItem: String, CaseIterable, Identifiable {
         case .photo: "This photo"
         }
     }
-    var width: CGFloat { self == .sheet ? 270 : self == .photo ? 300 : 320 }
+    var width: CGFloat { self == .sheet ? 270 : 320 }
 
     /// Ends typing in a text field first, so its value is kept, then runs `body`.
     @MainActor static func endEditing(then body: @escaping @MainActor () -> Void) {
