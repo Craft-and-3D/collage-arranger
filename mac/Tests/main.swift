@@ -146,7 +146,7 @@ MainActor.assumeIsolated {
     t.view.setSelectedRange(NSRange(location: 7, length: 3)); t.toggleItalic(); t.setColor("#ff0000")
     check(see()[1] == "p12 one/#ff0000| |two*| threex", "styles: \(see())")
     t.edit { $0.font = "rubik" }
-    check(last.map(\.look.font) == ["open-sans", "rubik"], "one block's font")
+    check(last.map(\.look.font) == ["noto-sans", "rubik"], "one block's font")
     t.view.setSelectedRange(NSRange(location: 0, length: 0)); type("\n")
     check(see().count == 3 && see()[1] == "h136 Summer*", "Return before a heading: \(see())")
     t.view.setSelectedRange(NSRange(location: 3, length: 9)); type("Z")
@@ -375,6 +375,9 @@ if CommandLine.arguments.count > 2 {
         try Renderer.pdf(rich.collage, title: "Album").write(to: out.appendingPathComponent("album.pdf"))
         _ = try Renderer.write(rich.collage, .html, dpi: 100, title: "Album", to: out.appendingPathComponent("album.html"))
         _ = try Renderer.write(rich.collage, .png, dpi: 72, title: "Album", to: out.appendingPathComponent("album.png"))
+        let words = try Collage.open(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[4]))).collage
+        try Renderer.pdf(words, title: "Languages").write(to: out.appendingPathComponent("languages.pdf"))
+        _ = try Renderer.write(words, .html, dpi: 100, title: "Languages", to: out.appendingPathComponent("languages.html"))
     }
 }
 

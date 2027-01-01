@@ -187,7 +187,7 @@ Readers treat the file as untrusted: at most 500 items, 1 GB in all, 100 MB and 
 
 ## 8. Output
 
-- **PDF**: one page per sheet at the exact paper size. Every photo is its own image object inside its own clipping path, uncropped, so design apps can edit the crop. A JPEG is embedded as is, without its metadata (camera, place), with its color profile. Nothing is resampled unless a dpi is chosen. Text is real text with its font embedded, colors and styles included. An SVG is drawn as vectors where the app can, else as a picture at 600 dpi.
+- **PDF**: one page per sheet at the exact paper size. Every photo is its own image object inside its own clipping path, uncropped, so design apps can edit the crop. A JPEG is embedded as is, without its metadata (camera, place), with its color profile. Nothing is resampled unless a dpi is chosen. Text is real text with its font embedded, colors and styles included. A font file over 1 MB (the Chinese, Japanese and Korean ones) is cut down to the characters used, here and in HTML. An SVG is drawn as vectors where the app can, else as a picture at 600 dpi.
 - **Image**: one PNG or JPEG per sheet at the chosen dpi.
 - **HTML**: one file that needs no other file or network, and prints at the paper size. Sheets are laid out with CSS grid (`lanes` with `display: grid-lanes` where the browser has it), text is real text in `h1`, `h2`, `h3`, `p` and `figcaption`, SVGs stay SVG and animations play, except for readers who ask for less motion.
 - **AF and AI**: only Affinity and Illustrator write these. Collage Arranger gives them the PDF above and never names another format `.af` or `.ai`.
