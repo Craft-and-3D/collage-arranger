@@ -2,6 +2,7 @@
 
 import AppKit
 import CoreGraphics
+import CoreText
 import Foundation
 import ImageIO
 import PDFKit
@@ -17,6 +18,7 @@ func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= 0.01 }
 func near(_ b: Box, _ v: [Double]) -> Bool { near(b.x, v[0]) && near(b.y, v[1]) && near(b.w, v[2]) && near(b.h, v[3]) }
 
 let root = URL(fileURLWithPath: CommandLine.arguments[1])
+Arrangement.folder = root
 struct Fixtures: Decodable {
     struct Input: Decodable { var mode: LayoutMode, perPage, strips: Int, width, height: Double, landscape: Bool, gap, margin: Double, ratios: [Double], offsets: [String: Double]? }
     struct Case: Decodable { var name: String, page: Int, input: Input, key: String, boxes: [[Double]] }
@@ -26,9 +28,9 @@ struct Fixtures: Decodable {
 let fixtures = try JSONDecoder().decode(Fixtures.self, from: Data(contentsOf: root.appendingPathComponent("fixtures/layout.json")))
 for c in fixtures.layout {
     let i = c.input
-    let s = Settings(mode: i.mode, perPage: i.perPage, strips: i.strips, width: i.width, height: i.height, landscape: i.landscape, gap: i.gap, margin: i.margin)
+    let s = Settings(layouts: [SheetLayout(mode: i.mode, perPage: i.perPage, strips: i.strips)], width: i.width, height: i.height, landscape: i.landscape, gap: i.gap, margin: i.margin)
     check(LayoutEngine.key(s, ratios: i.ratios, page: c.page) == c.key, "key: \(c.name)")
-    let boxes = LayoutEngine.page(s, ratios: i.ratios, page: c.page, offsets: i.offsets ?? [:]).boxes
+    let boxes = LayoutEngine.plan(s, s.layout(c.page), ratios: i.ratios, offsets: i.offsets ?? [:]).boxes
     check(boxes.count == c.boxes.count && zip(boxes, c.boxes).allSatisfy { near($0, $1) }, "layout: \(c.name)")
 }
 for c in fixtures.crop {
@@ -40,6 +42,53 @@ do {
     let p = LayoutEngine.frame(ratio: 1.5, a, w: 60, h: 60), q = LayoutEngine.frame(ratio: 1.5, b, w: 60, h: 60)
     check(near((18 - p.x) / p.w, (18 - q.x) / q.w) && near((42 - p.y) / p.h, (42 - q.y) / q.h), "zoom keeps its point")
     check(a.moved(9999, -9999, ratio: 1.5, w: 60, h: 60) == Crop(zoom: 1.5, x: 0, y: 1), "pan stays inside")
+}
+
+// The fixtures for layouts, text and captions.
+struct StoredLayout: Decodable {
+    var mode: LayoutMode, perPage, strips: Int?, places: String?
+    var layout: SheetLayout { SheetLayout(mode: mode, perPage: perPage ?? 9, strips: strips ?? 0, places: places ?? "") }
+}
+struct SheetFixtures: Decodable {
+    struct Flow: Decodable { var layouts: [StoredLayout], sheets: [String: StoredLayout], items: Int, ranges: [[Int]] }
+    struct Case: Decodable { var name: String, layout: StoredLayout, page: Int, width, height, gap, margin: Double, ratios: [Double], offsets: [String: Double], key: String, boxes: [[Double]] }
+    struct Text: Decodable { var text: String, font: TextFont, bold: Bool, size, width, height, fitted: Double, lines: [String] }
+    struct Caption: Decodable {
+        struct Style: Decodable { var font: TextFont, size: Double }
+        struct Item: Decodable { var box: [Double], caption: [Double]?, size: Double?, lines: [String]? }
+        var name: String, layout: StoredLayout, width, height, gap, margin: Double, ratios: [Double], captions: [String], style: Style, items: [Item]
+    }
+    var flow: [Flow], layout: [Case], text: [Text], captions: [Caption]
+}
+let more = try JSONDecoder().decode(SheetFixtures.self, from: Data(contentsOf: root.appendingPathComponent("fixtures/sheets.json")))
+for (i, c) in more.flow.enumerated() {
+    let s = Settings(layouts: c.layouts.map(\.layout), own: Dictionary(uniqueKeysWithValues: c.sheets.map { (Int($0.key)!, $0.value.layout) }))
+    check(s.sheets(c.items).map { [$0.lowerBound, $0.upperBound] } == c.ranges, "flow \(i): \(s.sheets(c.items))")
+}
+for c in more.layout {
+    var s = Settings(width: c.width, height: c.height, gap: c.gap, margin: c.margin)
+    s.own[c.page] = c.layout.layout
+    let key = LayoutEngine.key(s, ratios: c.ratios, page: c.page), plan = LayoutEngine.plan(s, c.layout.layout, ratios: c.ratios, offsets: c.offsets)
+    check(key == c.key, "key: \(c.name): \(key)")
+    check(plan.boxes.count == c.boxes.count && zip(plan.boxes, c.boxes).allSatisfy { near($0, $1) }, "layout: \(c.name): \(plan.boxes)")
+    check(plan.edges.allSatisfy { $0.lo <= $0.offset + 1e-6 && $0.offset <= $0.hi + 1e-6 && $0.span > 0 }, "borders: \(c.name)")
+}
+for c in more.text {
+    let t = Fonts.setter.fit(c.text, font: c.font, bold: c.bold, size: c.size, w: c.width, h: c.height)
+    check(t.size == c.fitted && t.lines.map(\.text) == c.lines, "text “\(c.text.prefix(20))”: \(t.size) \(t.lines.map(\.text))")
+    // What gets drawn must be as wide as what was measured.
+    if let l = t.lines.first, !l.text.isEmpty, c.text.unicodeScalars.allSatisfy({ $0.value < 0x700 }) {
+        let drawn = CTLineGetTypographicBounds(Fonts.line(l.text, c.font, bold: c.bold, size: t.size, rtl: TextSetter.isRTL(l.text), color: Renderer.color("#000000")), nil, nil, nil) * TextSetter.point
+        check(abs(drawn - l.w) < 0.05, "drawn width of “\(l.text)”: \(drawn) for \(l.w)")
+    }
+}
+for c in more.captions {
+    let s = Settings(layouts: [c.layout.layout], width: c.width, height: c.height, gap: c.gap, margin: c.margin), plan = LayoutEngine.plan(s, s.layouts[0], ratios: c.ratios)
+    let out = Fonts.setter.captions(plan.boxes, captions: c.captions, ratios: c.ratios, style: CaptionStyle(font: c.style.font, size: c.style.size), lanes: c.layout.mode == .lanes)
+    for (a, b) in zip(out, c.items) {
+        check(near(a.box, b.box) && (a.caption == nil) == (b.caption == nil), "captions: \(c.name): \(a.box)")
+        if let t = a.caption, let box = b.caption { check(near(t.box, box) && t.size == b.size && t.lines.map(\.text) == b.lines, "caption text: \(c.name): \(t)") }
+    }
 }
 
 // Pictures: left half red, right half blue, top strip white, so turns show.
@@ -76,7 +125,7 @@ for o in 1...8 {
     // One photo filling the page: PDF, image and ImageIO's own upright copy must agree.
     let data = picture(400, 300, jpeg, orientation: o, comment: secret), photo = try PhotoReader.read(data, name: "o\(o)")
     check((photo.width, photo.height) == (o >= 5 ? (300, 400) : (400, 300)), "size, orientation \(o)")
-    var c = Collage(photos: [photo])
+    var c = Collage(items: [.photo(photo)])
     c.settings.margin = 0
     (c.settings.width, c.settings.height) = (Double(photo.width) / 2, Double(photo.height) / 2)
     let truth = PhotoReader.scaled(data, side: 400)!, pdf = try Renderer.pdf(c, title: "t"), fromPDF = raster(pdf), im = try Renderer.image(c, page: 0, dpi: 100)
@@ -89,9 +138,9 @@ for o in 1...8 {
 }
 
 let photos = try [picture(900, 600, jpeg), picture(500, 700, "public.png"), picture(640, 480, "public.heic"), picture(300, 300, "public.tiff")].enumerated().map { try PhotoReader.read($1, name: "p\($0) <&>") }
-var c = Collage(photos: photos)
-c.settings.perPage = 3
-c.photos[1].crop = Crop(zoom: 2, x: 0.25, y: 0.75)
+var c = Collage(items: photos.map(Item.photo))
+c.settings.layouts[0].perPage = 3
+c.update(photos[1].id) { $0.crop = Crop(zoom: 2, x: 0.25, y: 0.75) }
 c.setOffset(6, edge: "band1", page: 0)
 check(c.pageCount == 2 && c.dividers.count == 1, "pages and dividers")
 let pdf = try Renderer.pdf(c, title: "Trip")
@@ -103,8 +152,8 @@ check(doc.pageCount == 2 && near(doc.page(at: 0)!.bounds(for: .mediaBox).width /
 check(try Renderer.pdf(c, title: "Trip", dpi: 72).count > 0, "smaller PDF")
 let im = try Renderer.image(c, page: 0, dpi: 150)
 check(im.width == 1240 && im.height == 1754, "image size")
-let html = String(decoding: try Renderer.html(c, title: "<script>", dpi: 72), as: UTF8.self)
-check(!html.contains("<script>") && html.contains("size:210.0000mm 297.0000mm") && html.components(separatedBy: "<img").count == 5, "HTML")
+let html = String(decoding: try WebPage.make(c, title: "<script>", dpi: 72), as: UTF8.self)
+check(!html.contains("<script>") && html.contains("size:210mm 297mm") && html.components(separatedBy: "<img").count == 5, "HTML")
 
 let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -123,10 +172,95 @@ var hurt = file
 hurt[file.count / 3] ^= 0xFF
 throwsError("a damaged photo") { _ = try Collage.open(hurt) }
 let json = String(decoding: try Zip.read(file)["project.json"]!, as: UTF8.self)
-for (from, to) in [("\"version\" : 1", "\"version\" : 2"), ("\"perPage\" : 3", "\"perPage\" : 0"), ("photos/0001.jpg", "../x"), ("\"zoom\" : 2", "\"zoom\" : 9"), ("#ffffff", "red"), ("band1", "bad"), ("\"width\" : 210", "\"width\" : 1e9")] {
+for (from, to) in [("\"version\" : 1", "\"version\" : 3"), ("\"perPage\" : 3", "\"perPage\" : 0"), ("photos/0001.jpg", "../x"), ("\"zoom\" : 2", "\"zoom\" : 9"), ("#ffffff", "red"), ("band1", "bad"), ("\"width\" : 210", "\"width\" : 1e9")] {
     check(json.contains(from), "test data has \(from)")
     throwsError("\(to)") { _ = try ProjectFile.decode(Data(json.replacingOccurrences(of: from, with: to).utf8)) }
 }
+let cases = try JSONSerialization.jsonObject(with: Data(contentsOf: root.appendingPathComponent("fixtures/projects.json"))) as! [[String: Any]]
+for c in cases {
+    let name = c["name"] as! String, data = try JSONSerialization.data(withJSONObject: c["project"]!)
+    guard c["ok"] as! Bool else { throwsError(name) { _ = try ProjectFile.decode(data) }; continue }
+    do {
+        let p = try ProjectFile.decode(data)
+        // As the app would write it back, with stand-ins for the photos.
+        let items = p.entries.map { e -> Item in
+            if p.version == 2, let t = e.block { return .text(t) }
+            return .photo(Photo(id: UUID(), name: e.name ?? "", data: Data(), width: 3, height: 2, ratio: 1.5, frames: 1, crop: Crop(zoom: e.zoom!, x: e.x!, y: e.y!), caption: e.caption ?? "", frame: e.frame ?? 0))
+        }
+        let back = Collage(settings: p.settings, items: items, dividers: p.dividers ?? [:])
+        let written = ProjectFile(back, files: p.entries.compactMap(\.file))
+        check(written.version == c["writes"] as! Int, "\(name): written as version \(written.version)")
+        let again = try ProjectFile.decode(JSONEncoder().encode(written))
+        check(again.settings == p.settings && again.entries.count == p.entries.count && again.entries.compactMap(\.block).map(\.text) == p.entries.compactMap(\.block).map(\.text), "\(name): reads back")
+    } catch { check(false, "\(name): \(error.localizedDescription)") }
+}
+
+// Text, captions, SVG and animation, all the way out.
+let svg = Data("""
+<?xml version="1.0"?><!-- a drawing -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 200 100" onload="alert(1)">
+<style>@import url(http://example.com/a.css); .a{fill:url(http://example.com/b)}</style><script>alert(2)</script><image xlink:href="http://example.com/c.png" width="9" height="9"/>
+<rect width="100" height="100" fill="#ff0000"/><rect x="100" width="100" height="100" fill="#0000ff"/></svg>
+""".utf8)
+func animation(_ type: String, _ colors: [[Double]]) -> Data {
+    let out = NSMutableData(), d = CGImageDestinationCreateWithData(out, type as CFString, colors.count, nil)!
+    for c in colors {
+        let ctx = CGContext(data: nil, width: 60, height: 40, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        ctx.setFillColor(CGColor(srgbRed: c[0], green: c[1], blue: c[2], alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: 60, height: 40))
+        CGImageDestinationAddImage(d, ctx.makeImage()!, nil)
+    }
+    precondition(CGImageDestinationFinalize(d))
+    return out as Data
+}
+do {
+    var drawing = try PhotoReader.read(svg, name: "drawing.svg")
+    check(drawing.ratio == 2 && drawing.width == 200 && PhotoReader.kind(of: svg)?.ext == "svg", "SVG size")
+    let cleaned = String(decoding: try SVG.prepare(svg).data, as: UTF8.self)
+    check(!cleaned.contains("alert") && !cleaned.contains("example.com"), "SVG has nothing to run or load: \(cleaned)")
+    drawing.caption = "A drawing, with its caption"
+    let frames = [[1.0, 0, 0], [0, 1.0, 0], [0, 0, 1.0]]
+    var gif = try PhotoReader.read(animation("com.compuserve.gif", frames), name: "a.gif")
+    let png = try PhotoReader.read(animation("public.png", frames), name: "a.png")
+    check(gif.frames == 3 && png.frames == 3, "frames: \(gif.frames), \(png.frames)")
+    gif.frame = 1
+    let title = TextBlock(text: "Summer שלום", font: .hand, bold: true, size: 40, color: "#102030", fill: "#ffee00")
+    var c = Collage(items: [.photo(drawing), .photo(gif), .text(title), .photo(png)])
+    c.settings.layouts = [SheetLayout(mode: .places, places: "two-rows"), SheetLayout(mode: .grid, perPage: 2, strips: 1)]
+    (c.settings.margin, c.settings.gap) = (0, 0)
+    check(c.pageCount == 2 && c.range(1) == 2..<4, "two layouts take turns")
+
+    let pdf = try Renderer.pdf(c, title: "t"), doc = PDFDocument(data: pdf)!
+    check(doc.page(at: 0)!.string?.contains("A drawing, with its caption") == true && doc.page(at: 1)!.string?.contains("Summer") == true, "text in the PDF: \(doc.page(at: 1)!.string ?? "")")
+    let first = [raster(pdf), try Renderer.image(c, page: 0, dpi: 72)], second = [raster(pdf, page: 1), try Renderer.image(c, page: 1, dpi: 72)]
+    for im in first {
+        check(like(color(im, 0.2, 0.2), [255, 0, 0]) && like(color(im, 0.8, 0.2), [0, 0, 255]), "SVG drawn: \(color(im, 0.2, 0.2)) \(color(im, 0.8, 0.2))")
+        check(like(color(im, 0.5, 0.8), [0, 255, 0]), "the chosen still: \(color(im, 0.5, 0.8))")
+    }
+    for im in second { check(like(color(im, 0.02, 0.02), [255, 238, 0]) && like(color(im, 0.5, 0.8), [255, 0, 0]), "text background, first still") }
+    // The SVG stays vectors: only the two animations are pictures.
+    let images = String(decoding: pdf, as: UTF8.self).components(separatedBy: "/Subtype /Image").count - 1
+    check(images == 2, "pictures in the PDF: \(images)")
+
+    let web = String(decoding: try WebPage.make(c, title: "t", dpi: 72), as: UTF8.self)
+    for part in ["data:image/svg+xml", "data:image/gif", "prefers-reduced-motion", "font-face"] { check(web.contains(part), "HTML has \(part)") }
+    check(web.contains("grid-template:'a'") && !web.contains("alert("), "HTML lays out with areas")
+
+    let back = try Collage.open(c.projectData())
+    check(back.problems.isEmpty && back.collage.settings == c.settings && back.collage.items.map(\.name) == c.items.map(\.name)
+        && back.collage.photos.map(\.frame) == [0, 1, 0] && back.collage.photos[0].caption == drawing.caption && back.collage.photos.map(\.data) == c.photos.map(\.data), "version 2 round trip: \(back.problems)")
+
+    c.insertText(TextBlock(text: "new"), page: 0, after: drawing.id)
+    check(c.items[1].text?.text == "new" && c.items[2].id == gif.id, "a text goes after the chosen photo")
+    c.shufflePhotos()
+    check(c.items[1].text?.text == "new" && c.items[3].id == title.id && Set(c.photos.map(\.id)).count == 3, "shuffle leaves the texts")
+}
+for (what, bad) in [
+    ("entities", "<!DOCTYPE svg [<!ENTITY a 'b'>]><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/>"), ("no size", "<svg xmlns='http://www.w3.org/2000/svg'/>"), ("cut short", "<svg viewBox='0 0 1 1'><g>"),
+    ("a loop", "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'><g id='a'><use href='#a'/></g></svg>"),
+    ("a bomb", "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'><g id='a0'/>" + (1...9).map { "<g id='a\($0)'>" + String(repeating: "<use href='#a\($0 - 1)'/>", count: 10) + "</g>" }.joined() + "</svg>"),
+    ("deep nesting", "<svg viewBox='0 0 1 1'>" + String(repeating: "<g>", count: 100_000) + String(repeating: "</g>", count: 100_000) + "</svg>"),
+] { throwsError("SVG with \(what)") { _ = try PhotoReader.read(Data(bad.utf8), name: "x") } }
+
 throwsError("text as a photo") { _ = try PhotoReader.read(Data("not a photo at all".utf8), name: "x") }
 // A project saved by the web app, if one is given.
 if CommandLine.arguments.count > 2 {

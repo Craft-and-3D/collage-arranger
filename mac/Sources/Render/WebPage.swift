@@ -1,0 +1,125 @@
+// The HTML export (SPEC.md §8): one file, sheets laid out with CSS grid, text as text, animations that play.
+
+import Foundation
+import UniformTypeIdentifiers
+
+enum WebPage {
+    private static func n(_ v: Double) -> String {
+        let s = String(format: "%.4f", locale: Locale(identifier: "en_US_POSIX"), v)
+        return s.replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
+    }
+    /// A share of the whole.
+    private static func share(_ v: Double, _ whole: Double) -> String { n(100 * v / whole) + "%" }
+    /// Millimeters on the sheet, whatever its size on screen.
+    private static func mm(_ v: Double) -> String { "calc(\(n(v))*var(--mm))" }
+    private static func tracks(_ sizes: [Double]) -> String { sizes.map { "minmax(0,\(n($0))fr)" }.joined(separator: " ") }
+
+    static func escape(_ s: String) -> String {
+        s.unicodeScalars.reduce(into: "") { out, u in if "&<>\"'".unicodeScalars.contains(u) { out += "&#\(u.value);" } else { out.unicodeScalars.append(u) } }
+    }
+
+    private static func dataURL(_ type: String, _ data: Data) -> String { "data:\(type);base64,\(data.base64EncodedString())" }
+
+    private static func text(_ t: TextDraw) -> String {
+        let lines = t.lines.map { l in
+            // With a right-to-left direction, x is the line's right end.
+            "<text x=\"\(n((l.rtl ? l.x + l.w : l.x) - t.box.x))\" y=\"\(n(l.y - t.box.y))\"\(l.rtl ? " direction=\"rtl\"" : "")>\(escape(l.text))</text>"
+        }
+        return "<svg viewBox=\"0 0 \(n(t.box.w)) \(n(t.box.h))\" style=\"font:\(t.bold ? 700 : 400) \(n(t.size * TextSetter.point))px \(t.font.rawValue)-c;fill:\(t.color)\(t.fill.isEmpty ? "" : ";background:\(t.fill)")\">\(lines.joined(separator: "\n"))</svg>"
+    }
+
+    private static func picture(_ photo: Photo, _ f: Box, dpi: Int) throws -> (src: String, still: String?) {
+        let kind = PhotoReader.kind(of: photo.data)
+        if kind == .svg { return (dataURL("image/svg+xml", try SVG.prepare(photo.data).data), nil) }
+        guard let im = PhotoReader.scaled(photo.data, side: min(max(photo.width, photo.height), Renderer.side(f, dpi)), frame: photo.frame) else { throw Renderer.cannot }
+        let still = kind?.isLossless == true ? dataURL("image/png", try Renderer.encoded(im, .png)) : dataURL("image/jpeg", try Renderer.jpegData(im, quality: 0.9))
+        guard photo.frames > 1, let kind else { return (still, nil) }
+        return (dataURL("image/\(kind.ext)", photo.data), still)
+    }
+
+    /// One item as a grid cell. `shared`: a caption that lines up with its row's through subgrid.
+    private static func cell(_ p: Placed, number: Int, dpi: Int, style: String, shared: Bool = false) throws -> String {
+        guard let photo = p.item.photo else { return "<div style=\"\(style)\">\(p.text.map(text) ?? "")</div>" }
+        let f = p.frame, b = p.box, (src, still) = try picture(photo, f, dpi: dpi)
+        let alt = photo.caption.isEmpty ? "Photo \(number)" : photo.caption
+        var img = "<img alt=\"\(escape(alt))\" style=\"left:\(share(f.x, b.w));top:\(share(f.y, b.h));width:\(share(f.w, b.w));height:\(share(f.h, b.h))\" src=\"\(src)\">"
+        if let still { img = "<picture><source media=\"(prefers-reduced-motion:reduce)\" srcset=\"\(still)\">\(img)</picture>" }
+        guard let caption = p.text else { return "<div style=\"\(style)\">\(img)</div>" }
+        let inner = b.w < p.cell.w - 0.001 ? " style=\"width:\(share(b.w, p.cell.w));justify-self:center\"" : ""
+        let rows = shared ? "grid-row:1/3;grid-template-rows:subgrid" : "grid-template-rows:\(tracks([b.h, p.cell.h - b.h]))"
+        return "<figure style=\"\(rows);\(style)\"><div\(inner)>\(img)</div><figcaption>\(text(caption))</figcaption></figure>"
+    }
+
+    private static func sheet(_ c: Collage, page: Int, count: inout Int, dpi: Int, plan: Plan, placed: [Placed]) throws -> String {
+        let layout = c.settings.layout(page), gap = mm(plan.gap)
+        var numbers: [Int] = []
+        for p in placed { if p.item.photo != nil { count += 1 }; numbers.append(count) }
+        func make(_ i: Int, _ style: String = "", shared: Bool = false) throws -> String { try autoreleasepool { try cell(placed[i], number: numbers[i], dpi: dpi, style: style, shared: shared) } }
+        func wrap(_ style: String, _ body: [String], lanes: Bool = false) -> String {
+            "<section style=\"background:\(c.settings.color)\"><div class=\"sheet\(lanes ? " lanes" : "")\" style=\"padding:\(mm(c.settings.margin));\(style)\">\n\(body.joined(separator: "\n"))\n</div></section>\n"
+        }
+        guard !placed.isEmpty else { return wrap("", []) }
+
+        if let a = layout.arrangement {
+            let rows = zip(a.areas, plan.rows).map { "'\($0)' minmax(0,\(n($1))fr)" }.joined(separator: " ")
+            return try wrap("gap:\(gap);grid-template:\(rows)/\(tracks(plan.columns))", placed.indices.map { try make($0, "grid-area:\(UnicodeScalar(UInt8(97 + $0)))") })
+        }
+        if layout.mode == .lanes {
+            let left = placed.map(\.cell.x).min()!, top = placed.map(\.cell.y).min()!
+            return try wrap("gap:\(gap);padding:\(mm(top)) \(mm(left));--lanes:repeat(\(plan.strips.count),\(mm(placed[0].cell.w)))", placed.indices.map { i in
+                let b = placed[i].cell, lane = plan.strips.firstIndex { $0.contains(i) }! + 1
+                return try make(i, "--lane:\(lane);--x:\(mm(b.x));--y:\(mm(b.y));--w:\(mm(b.w));height:\(mm(b.h))")
+            }, lanes: true)
+        }
+        let down = layout.mode == .masonry
+        let strips = try plan.strips.map { strip in
+            let along = tracks(strip.map { down ? placed[$0].cell.h : placed[$0].cell.w })
+            if !down, let first = strip.first(where: { placed[$0].item.photo != nil && placed[$0].text != nil }) {
+                // The row has two rows of its own, for photos and captions, and every cell spans both.
+                let b = placed[first], rows = tracks([b.box.h, b.cell.h - b.box.h])
+                return try "<div class=\"strip\" style=\"column-gap:\(gap);grid-template:\(rows)/\(along)\">\n" + strip.map { try make($0, "grid-row:1/3", shared: true) }.joined(separator: "\n") + "\n</div>"
+            }
+            return try "<div class=\"strip\" style=\"gap:\(gap);grid-template-\(down ? "rows" : "columns"):\(along)\">\n" + strip.map { try make($0) }.joined(separator: "\n") + "\n</div>"
+        }
+        let bands = tracks(plan.strips.map { down ? placed[$0[0]].cell.w : placed[$0[0]].cell.h })
+        return wrap("gap:\(gap);grid-template-\(down ? "columns" : "rows"):\(bands)", strips)
+    }
+
+    static func make(_ c: Collage, title: String, dpi: Int, step: Renderer.Step = { _ in }) throws -> Data {
+        let size = c.settings.pageSize, w = n(size.w), h = n(size.h)
+        var body = Data(), count = 0, faces: Set<String> = []
+        for page in 0..<c.pageCount {
+            try step(page)
+            let plan = c.plan(page), placed = c.placed(page, plan: plan, setter: Fonts.setter)
+            for t in placed.compactMap(\.text) {
+                faces.insert("@font-face{font-family:\(t.font.rawValue)-c;font-weight:\(t.bold ? 700 : 400);src:url(\(dataURL("font/ttf", Fonts.data(t.font, bold: t.bold))))}")
+            }
+            body.append(contentsOf: try sheet(c, page: page, count: &count, dpi: dpi, plan: plan, placed: placed).utf8)
+        }
+        let css = faces.sorted().joined() + """
+        body{margin:0;padding:4vmin;background:#e9e9e9;display:grid;gap:4vmin;justify-items:center}
+        section{container-type:size;overflow:hidden;width:min(100%,calc(92vh*\(n(size.w / size.h))));aspect-ratio:\(w)/\(h);box-shadow:0 2px 14px #0003;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+        .sheet{--mm:calc(100cqw/\(w));box-sizing:border-box;width:100%;height:100%;position:relative;display:grid}
+        .strip,figure{display:grid}.sheet *{min-width:0;min-height:0}.sheet div,figure,figcaption{position:relative;overflow:hidden;margin:0}
+        img{position:absolute;display:block;max-width:none}
+        svg{position:absolute;left:0;bottom:0;display:block;width:100%;font-kerning:none;font-variant-ligatures:none;white-space:pre}
+        .lanes>*{position:absolute!important;left:var(--x);top:var(--y);width:var(--w)}
+        @supports (display:grid-lanes){.lanes{display:grid-lanes;grid-template-columns:var(--lanes);align-content:start}.lanes>*{position:relative!important;left:auto;top:auto;width:auto;grid-column:var(--lane)}}
+        @page{size:\(w)mm \(h)mm;margin:0}
+        @media print{body{display:block;padding:0;background:none}section{width:\(w)mm;height:\(h)mm;box-shadow:none;break-after:page;break-inside:avoid}section:last-child{break-after:auto}}
+        """
+        var out = Data("""
+        <!doctype html>
+        <html lang="en">
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'">
+        <title>\(escape(title))</title>
+        <style>\(css)</style>
+
+        """.utf8)
+        out.append(body)
+        out.append(contentsOf: "</html>\n".utf8)
+        return out
+    }
+}
