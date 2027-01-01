@@ -240,8 +240,11 @@ struct BottomBar: View {
         case .page: UpTo(limit: limit) { PagePanel(document: $document, model: model) }
         case .spacing: SpacingPanel(document: $document, model: model)
         case .photo:
-            if let p = selected?.photo { PhotoPanel(document: $document, model: model, photo: p).id(p.id) }
-            else if let t = selected?.text { TextPanel(document: $document, model: model, text: t).id(t.id) }
+            // Never over the bar, which has the page's button too.
+            UpTo(limit: limit) {
+                if let p = selected?.photo { PhotoPanel(document: $document, model: model, photo: p).id(p.id) }
+                else if let t = selected?.text { TextPanel(document: $document, model: model, text: t).id(t.id) }
+            }
         }
     }
 
