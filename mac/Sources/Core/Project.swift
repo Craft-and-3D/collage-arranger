@@ -20,7 +20,7 @@ struct Photo: Identifiable, Equatable, Sendable {
     /// Pictures in the animation; 1 when it doesn't move.
     var frames = 1
     var crop = Crop()
-    var caption = ""
+    var caption = Caption()
     /// The still to print, from 0.
     var frame = 0
 
@@ -40,7 +40,7 @@ enum Item: Identifiable, Equatable, Sendable {
         switch self {
         case .photo(let p): p.name
         case .text(let t):
-            { $0.isEmpty ? "Empty text" : String($0.prefix(40)) }(t.text.trimmingCharacters(in: .whitespacesAndNewlines))
+            { $0.isEmpty ? "Empty text" : String($0.prefix(40)) }(t.words.split(whereSeparator: \.isWhitespace).joined(separator: " "))
         }
     }
 }
@@ -81,7 +81,7 @@ struct Collage: Equatable, Sendable {
     /// The sheet's items in their places, with their text set.
     func placed(_ page: Int, plan: Plan, setter: TextSetter) -> [Placed] {
         let on = Array(items[range(page)])
-        let boxes = setter.captions(plan.boxes, captions: on.map { $0.photo?.caption ?? "" }, ratios: on.map(\.ratio), style: settings.captions, lanes: settings.layout(page).mode == .lanes)
+        let boxes = setter.captions(plan.boxes, captions: on.map { $0.photo?.caption ?? Caption() }, ratios: on.map(\.ratio), look: settings.captions, lanes: settings.layout(page).mode == .lanes)
         return on.indices.map { i in
             let cell = plan.boxes[i], b = boxes[i].box
             switch on[i] {
@@ -107,11 +107,11 @@ struct Collage: Equatable, Sendable {
         change(&t)
         items[i] = .text(t)
     }
-    /// A text's words, or a photo's caption (always one paragraph).
-    mutating func setWords(_ words: String, of id: UUID) {
-        func cut(_ s: String, _ most: Int) -> String { s.unicodeScalars.count <= most ? s : String(String.UnicodeScalarView(s.unicodeScalars.prefix(most))) }
-        update(id, text: { $0.text = cut(words, Limits.text) })
-        update(id, photo: { $0.caption = cut(words.replacingOccurrences(of: #"[\r\n]+"#, with: " ", options: .regularExpression), Limits.caption) })
+    /// A text's blocks, or a photo's caption, which is one block.
+    mutating func setParts(_ parts: [TextPart], of id: UUID) {
+        guard let first = parts.first else { return }
+        update(id, text: { $0.parts = parts })
+        update(id, photo: { $0.caption.runs = first.runs })
     }
     /// Only the photos change places; texts stay where they are.
     mutating func shufflePhotos() {
@@ -134,7 +134,7 @@ struct Collage: Equatable, Sendable {
 
 enum Limits {
     static let photos = 500, photoBytes = 100 << 20, totalBytes = 1 << 30, pixels = 100_000_000, jsonBytes = 5 << 20, svgBytes = 20 << 20
-    static let text = 5000, caption = 300, alternating = 8
+    static let text = 5000, caption = 1000, alternating = 8, parts = 50, runs = 200
 }
 
 /// project.json, either version.
@@ -142,13 +142,35 @@ struct ProjectFile: Codable {
     struct Layout: Codable { var mode: LayoutMode; var perPage, strips: Int?; var places: String? }
     struct Alternate: Codable { var every: Int; var layout: Layout }
     struct Paper: Codable { var width, height: Double; var landscape: Bool; var gap, margin: Double; var color: String }
+    struct Run: Codable { var text: String; var bold, italic: Bool?; var color: String? }
+    /// Files from before 1.1 was finished have only some of it.
+    struct Look: Codable { var font: String; var size: Double; var align: TextAlign?; var dir: TextFlow?; var color: String }
+    struct Block: Codable { var kind: BlockKind; var font: String; var size: Double; var align: TextAlign; var dir: TextFlow; var color: String; var runs: [Run] }
+    /// Just its words when it has no styles.
+    enum StoredCaption: Codable {
+        case plain(String), rich([Run], TextLook?)
+        private enum Key: CodingKey { case runs, style }
+        init(from d: Decoder) throws {
+            if let s = try? d.singleValueContainer().decode(String.self) { self = .plain(s); return }
+            let c = try d.container(keyedBy: Key.self)
+            self = .rich(try c.decode([Run].self, forKey: .runs), c.contains(.style) ? try c.decode(TextLook.self, forKey: .style) : nil)
+        }
+        func encode(to e: Encoder) throws {
+            switch self {
+            case .plain(let s): var c = e.singleValueContainer(); try c.encode(s)
+            case .rich(let runs, let look): var c = e.container(keyedBy: Key.self); try c.encode(runs, forKey: .runs); try c.encodeIfPresent(look, forKey: .style)
+            }
+        }
+    }
     struct Entry: Codable {
         enum Kind: String, Codable { case photo, text }
         var type: Kind?
         // A photo
-        var file, name: String?, zoom, x, y: Double?, caption: String?, frame: Int?
+        var file, name: String?, zoom, x, y: Double?, caption: StoredCaption?, frame: Int?
         // A text
-        var text: String?, font: TextFont?, bold: Bool?, size: Double?, align: TextAlign?, color, fill: String?
+        var fit: TextFit?, fill: String?, blocks: [Block]?
+        // A text from before 1.1 was finished
+        var text, font: String?, bold: Bool?, size: Double?, align: TextAlign?, color: String?
     }
     var format: String
     var version: Int
@@ -162,7 +184,7 @@ struct ProjectFile: Codable {
     /// In place of `layout` in files from before 1.1 was finished: layouts that took turns.
     var layouts: [Layout]?
     var sheets: [String: Layout]?
-    var captions: CaptionStyle?
+    var captions: Look?
     var items: [Entry]?
 
     private struct Head: Decodable { var format: String?; var version: Int? }
@@ -182,6 +204,22 @@ struct ProjectFile: Codable {
 
     private static func all(_ s: String, _ pattern: String) -> Bool { s.range(of: "^(?:\(pattern))$", options: .regularExpression) != nil && !s.contains("\n") }
     private static func isColor(_ s: String) -> Bool { all(s, "#[0-9a-fA-F]{6}") }
+    fileprivate static let oldFonts = ["sans": "heebo", "serif": "frank-ruhl-libre", "hand": "amatic-sc"]
+    private static func isRuns(_ runs: [Run]) -> Bool { runs.count <= Limits.runs && runs.allSatisfy { $0.color.map(isColor) ?? true } }
+    private static func length(_ runs: [Run]) -> Int { runs.reduce(0) { $0 + $1.text.unicodeScalars.count } }
+    private static func isBlock(_ b: Block) -> Bool { FontInfo.named(b.font) != nil && TextBlock.sizes.contains(b.size) && isColor(b.color) && isRuns(b.runs) }
+    private static func isCaption(_ c: StoredCaption) -> Bool {
+        switch c {
+        case .plain(let s): s.unicodeScalars.count <= Limits.caption
+        case .rich(let runs, let look):
+            isRuns(runs) && length(runs) <= Limits.caption && look.map { FontInfo.named($0.font) != nil && TextBlock.captionSizes.contains($0.size) && isColor($0.color) } ?? true
+        }
+    }
+    private static func isLook(_ l: Look) -> Bool {
+        TextBlock.captionSizes.contains(l.size) && isColor(l.color) && (oldFonts[l.font] != nil || FontInfo.named(l.font) != nil && l.align != nil && l.dir != nil)
+    }
+    fileprivate static func runs(_ list: [Run]) -> [TextRun] { list.map { TextRun(text: $0.text, style: TextStyle(bold: $0.bold ?? false, italic: $0.italic ?? false, color: ($0.color ?? "").lowercased())) }.tidy }
+    fileprivate static func runs(_ list: [TextRun]) -> [Run] { list.map { Run(text: $0.text, bold: $0.style.bold ? true : nil, italic: $0.style.italic ? true : nil, color: $0.style.color.isEmpty ? nil : $0.style.color) } }
 
     private var isValid: Bool {
         func layoutOK(_ l: Layout) -> Bool {
@@ -192,13 +230,17 @@ struct ProjectFile: Codable {
             if version == 2 {
                 guard let type = e.type else { return false }
                 if type == .text {
-                    return e.text.map { $0.unicodeScalars.count <= Limits.text } == true && e.font != nil && e.bold != nil && e.align != nil
-                        && TextBlock.sizes.contains(e.size ?? 0) && Self.isColor(e.color ?? "") && e.fill.map { $0.isEmpty || Self.isColor($0) } == true
+                    guard let fill = e.fill, fill.isEmpty || Self.isColor(fill) else { return false }
+                    if let blocks = e.blocks {
+                        return e.fit != nil && (1...Limits.parts).contains(blocks.count) && blocks.allSatisfy(Self.isBlock) && blocks.reduce(0) { $0 + Self.length($1.runs) } <= Limits.text
+                    }
+                    return e.text.map { $0.unicodeScalars.count <= Limits.text } == true && e.font.map { Self.oldFonts[$0] != nil } == true && e.bold != nil && e.align != nil
+                        && TextBlock.sizes.contains(e.size ?? 0) && Self.isColor(e.color ?? "")
                 }
             }
             let unit = 0.0...1.0
             return Self.all(e.file ?? "", "photos/[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}") && (1.0...4.0).contains(e.zoom ?? 0) && unit.contains(e.x ?? -1) && unit.contains(e.y ?? -1)
-                && (version == 1 || (e.caption ?? "").unicodeScalars.count <= Limits.caption && (0...1_000_000).contains(e.frame ?? 0))
+                && (version == 1 || (e.caption.map(Self.isCaption) ?? true) && (0...1_000_000).contains(e.frame ?? 0))
         }
         if version == 1 {
             guard let layout, layoutOK(layout), photos != nil else { return false }
@@ -210,7 +252,7 @@ struct ProjectFile: Codable {
                 guard let layouts, (1...12).contains(layouts.count), layouts.allSatisfy(layoutOK) else { return false }
             }
             guard items != nil,
-                  let captions, TextBlock.captionSizes.contains(captions.size), Self.isColor(captions.color),
+                  let captions, Self.isLook(captions),
                   (sheets ?? [:]).allSatisfy({ Self.all($0.key, "0|[1-9][0-9]{0,2}") && Int($0.key)! < 500 && layoutOK($0.value) }) else { return false }
         }
         return Settings.sides.contains(paper.width) && Settings.sides.contains(paper.height)
@@ -228,8 +270,7 @@ struct ProjectFile: Codable {
     }
 
     var settings: Settings {
-        var captions = captions ?? CaptionStyle()
-        captions.color = captions.color.lowercased()
+        let captions = captions.map { TextLook(font: Self.oldFonts[$0.font] ?? $0.font, size: $0.size, align: $0.align ?? .center, dir: $0.dir ?? .auto, color: $0.color.lowercased()) } ?? .caption
         var own = Dictionary(uniqueKeysWithValues: (sheets ?? [:]).map { (Int($0.key)!, Self.sheet($0.value)) })
         var base = layout.map(Self.sheet) ?? SheetLayout(), lines = (alternating ?? []).map { Alternating(every: $0.every, layout: Self.sheet($0.layout)) }
         if layout == nil, let turns = layouts?.map(Self.sheet), let first = turns.first {
@@ -242,11 +283,15 @@ struct ProjectFile: Codable {
                         width: paper.width, height: paper.height, landscape: paper.landscape, gap: paper.gap, margin: paper.margin, color: paper.color.lowercased(), captions: captions)
     }
 
+    private static func stored(_ c: Caption) -> StoredCaption {
+        c.look == nil && c.runs.count == 1 && c.runs[0].style == TextStyle() ? .plain(c.runs[0].text) : .rich(runs(c.runs), c.look)
+    }
+
     /// Version 1 when nothing needs version 2, so older copies of the app open it.
     /// `files` are the photos' names in the package, in order.
     init(_ c: Collage, files: [String]) {
         let s = c.settings
-        let old = (s.base.mode == .masonry || s.base.mode == .justified) && s.alternating.isEmpty && s.own.isEmpty && s.captions == CaptionStyle()
+        let old = (s.base.mode == .masonry || s.base.mode == .justified) && s.alternating.isEmpty && s.own.isEmpty && s.captions == .caption
             && c.items.allSatisfy { i in i.photo.map { $0.caption.isEmpty && $0.frame == 0 } ?? false } && !files.contains { $0.lowercased().hasSuffix(".svg") }
         format = "collage"
         version = old ? 1 : 2
@@ -257,9 +302,9 @@ struct ProjectFile: Codable {
             switch item {
             case .photo(let p):
                 return Entry(type: old ? nil : .photo, file: names.removeFirst(), name: p.name, zoom: p.crop.zoom, x: p.crop.x, y: p.crop.y,
-                             caption: p.caption.isEmpty ? nil : p.caption, frame: p.frame == 0 ? nil : p.frame)
+                             caption: p.caption.isEmpty ? nil : Self.stored(p.caption), frame: p.frame == 0 ? nil : p.frame)
             case .text(let t):
-                return Entry(type: .text, text: t.text, font: t.font, bold: t.bold, size: t.size, align: t.align, color: t.color, fill: t.fill)
+                return Entry(type: .text, fit: t.fit, fill: t.fill, blocks: t.parts.map { Block(kind: $0.kind, font: $0.look.font, size: $0.look.size, align: $0.look.align, dir: $0.look.dir, color: $0.look.color, runs: Self.runs($0.runs)) })
             }
         }
         layout = Self.stored(s.base)
@@ -268,7 +313,7 @@ struct ProjectFile: Codable {
         } else {
             alternating = s.alternating.isEmpty ? nil : s.alternating.map { Alternate(every: $0.every, layout: Self.stored($0.layout)) }
             sheets = Dictionary(uniqueKeysWithValues: s.own.map { (String($0.key), Self.stored($0.value)) })
-            captions = s.captions
+            captions = Look(font: s.captions.font, size: s.captions.size, align: s.captions.align, dir: s.captions.dir, color: s.captions.color)
             items = list
         }
     }
@@ -277,8 +322,23 @@ struct ProjectFile: Codable {
 extension ProjectFile.Entry {
     /// The text block it holds, if it is one.
     var block: TextBlock? {
-        guard type == .text, let text, let font, let bold, let size, let align, let color, let fill else { return nil }
-        return TextBlock(text: text, font: font, bold: bold, size: size, align: align, color: color.lowercased(), fill: fill.lowercased())
+        guard type == .text, let fill else { return nil }
+        if let blocks {
+            return TextBlock(fit: fit ?? .shrink, fill: fill.lowercased(), parts: blocks.map { b in
+                TextPart(kind: b.kind, look: TextLook(font: b.font, size: b.size, align: b.align, dir: b.dir, color: b.color.lowercased()), runs: ProjectFile.runs(b.runs))
+            })
+        }
+        guard let text, let font = font.flatMap({ ProjectFile.oldFonts[$0] }), let bold, let size, let align, let color else { return nil }
+        return TextBlock(fill: fill.lowercased(), parts: [TextPart(look: TextLook(font: font, size: size, align: align, color: color.lowercased()), runs: [TextRun(text: text, style: TextStyle(bold: bold))].tidy)])
+    }
+    var words: Caption {
+        switch caption {
+        case nil: return Caption()
+        case .plain(let s): return Caption(s)
+        case .rich(let runs, var look):
+            look?.color = look!.color.lowercased()
+            return Caption(runs: ProjectFile.runs(runs), look: look)
+        }
     }
 }
 
@@ -298,7 +358,7 @@ extension Collage {
                 var photo = try PhotoReader.read(bytes, name: name)
                 photo.crop = Crop(zoom: e.zoom ?? 1, x: e.x ?? 0.5, y: e.y ?? 0.5)
                 if p.version == 2 {
-                    photo.caption = e.caption ?? ""
+                    photo.caption = e.words
                     photo.frame = min(e.frame ?? 0, photo.frames - 1)
                 }
                 c.items.append(.photo(photo))

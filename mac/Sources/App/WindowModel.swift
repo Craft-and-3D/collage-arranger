@@ -23,7 +23,7 @@ final class WindowModel {
     /// The alternating layouts as they were when the switch went off.
     var spare: [Alternating] = []
     /// Text being typed; the document changes when the typing pauses, so undo goes by phrases.
-    private(set) var typing: (id: UUID, text: String)?
+    private(set) var typing: (id: UUID, parts: [TextPart])?
     /// Bumped to put the cursor in the chosen text's field.
     var editText = 0
     var wantsCursor = false
@@ -74,12 +74,12 @@ final class WindowModel {
         cropping = p.id
     }
 
-    func type(_ text: String, into id: UUID) { typing = (id, text) }
+    func type(_ parts: [TextPart], into id: UUID) { typing = (id, parts) }
     func endTyping(saveTo document: Binding<CollageDocument>) {
         guard let t = typing else { return }
         typing = nil
         var c = document.wrappedValue.collage
-        c.setWords(t.text, of: t.id)
+        c.setParts(t.parts, of: t.id)
         if c != document.wrappedValue.collage { document.wrappedValue.collage = c }
     }
 

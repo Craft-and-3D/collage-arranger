@@ -239,7 +239,9 @@ struct CollageWindow: View {
         guard document.collage.items.count < Limits.photos else { model.messages = ["A collage holds up to \(Limits.photos) photos and texts."]; return }
         // It looks like the chosen text, if one is.
         var t = model.selection.flatMap { document.collage[$0]?.text } ?? TextBlock()
-        (t.id, t.text) = (UUID(), "")
+        t.id = UUID()
+        let like = t.parts.first { $0.kind == .p } ?? t.parts[0]
+        t.parts = [TextPart(kind: like.kind, look: like.look)]
         document.collage.insertText(t, page: model.page, after: model.selection)
         model.editText(t.id)
     }

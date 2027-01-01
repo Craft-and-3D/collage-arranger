@@ -98,12 +98,12 @@ enum Renderer {
         ctx.clip(to: b)
         if !t.fill.isEmpty { ctx.setFillColor(color(t.fill)); ctx.fill(b) }
         ctx.textMatrix = .identity
-        for l in t.lines where !l.text.isEmpty {
+        for l in t.lines where !l.runs.isEmpty {
             ctx.saveGState()
             ctx.translateBy(x: l.x, y: height - l.y)
             ctx.scaleBy(x: k, y: k)
             ctx.textPosition = .zero
-            CTLineDraw(Fonts.line(l.text, t.font, bold: t.bold, size: t.size, rtl: l.rtl, color: color(t.color)), ctx)
+            CTLineDraw(Fonts.line(l), ctx)
             ctx.restoreGState()
         }
     }

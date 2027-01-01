@@ -19,7 +19,7 @@ struct PageView: View {
 
     private var collage: Collage {
         var c = model.live ?? document.collage
-        if let t = model.typing { c.setWords(t.text, of: t.id) }
+        if let t = model.typing { c.setParts(t.parts, of: t.id) }
         return c
     }
 
@@ -93,7 +93,7 @@ struct PageView: View {
             if let t = p.text {
                 TextView(text: t, k: k).offset(x: (t.box.x - b.x) * k, y: (t.box.y - b.y) * k).opacity(cropping ? 0.35 : 1)
             }
-            if p.item.text?.text.isEmpty == true {
+            if p.item.text?.words.isEmpty == true {
                 // Only on the screen: an empty text prints as an empty place.
                 Rectangle().strokeBorder(.gray.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
                     .overlay { Image(systemName: "textformat").foregroundStyle(.gray) }
@@ -287,7 +287,7 @@ extension Collage {
     /// "Photo 3, Beach.jpg", with its caption; "Text: Summer".
     func label(_ item: Item) -> String {
         guard let p = item.photo else { return "Text: \(item.name)" }
-        return "Photo \((photos.firstIndex { $0.id == p.id } ?? 0) + 1), \(p.name)" + (p.caption.isEmpty ? "" : ", \(p.caption)")
+        return "Photo \((photos.firstIndex { $0.id == p.id } ?? 0) + 1), \(p.name)" + (p.caption.isEmpty ? "" : ", \(p.caption.words)")
     }
 }
 
@@ -317,8 +317,8 @@ struct ItemThumb: View {
         if let t = item?.text {
             Rectangle().fill(t.fill.isEmpty ? Color(nsColor: .textBackgroundColor) : Color(hex: t.fill))
                 .overlay {
-                    Text(t.text.isEmpty ? "T" : String(t.text.prefix(24))).font(.system(size: 11, weight: .medium)).multilineTextAlignment(.center)
-                        .foregroundStyle(t.fill.isEmpty ? Color(nsColor: .textColor) : Color(hex: t.color)).padding(3)
+                    Text(t.words.isEmpty ? "T" : String(t.words.prefix(24))).font(.system(size: 11, weight: .medium)).multilineTextAlignment(.center)
+                        .foregroundStyle(t.fill.isEmpty ? Color(nsColor: .textColor) : Color(hex: t.parts[0].look.color)).padding(3)
                 }
         } else if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() } else { Color.gray.opacity(0.2) }
     }

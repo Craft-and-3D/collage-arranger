@@ -28,7 +28,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Info.plist "$APP/Contents/Info.plist"
 # What both apps share: the arrangements, and the fonts with their licenses.
-cp -R ../layouts.json ../fonts "$APP/Contents/Resources/"
+cp -R ../layouts.json ../fonts.json ../fonts "$APP/Contents/Resources/"
 # App icon, once it exists: an Icon Composer file compiled by actool.
 if [[ -d Resources/AppIcon.icon ]]; then
   # Absolute paths: actool's helper can resolve relative ones against another folder.

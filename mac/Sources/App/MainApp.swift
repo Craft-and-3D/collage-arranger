@@ -128,10 +128,11 @@ struct AppCommands: Commands {
 
 enum About {
     @MainActor static func show() {
+        let names = FontInfo.all.filter { $0.like == nil }.map(\.name).joined(separator: ", ")
         let center = NSMutableParagraphStyle()
         center.alignment = .center
         let plain: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: center]
-        let text = NSMutableAttributedString(string: "Photo collages for print or editing\nMade by Tom Bigelajzen\nFonts: Heebo, Frank Ruhl Libre and Amatic SC (SIL Open Font License)\n", attributes: plain)
+        let text = NSMutableAttributedString(string: "Photo collages for print or editing\nMade by Tom Bigelajzen\nFonts under the SIL Open Font License: \(names)\n", attributes: plain)
         for (i, (name, url)) in [("collage.tombigel.com", Links.site), ("tombigel.com", Links.author)].enumerated() {
             if i > 0 { text.append(NSAttributedString(string: " · ", attributes: plain)) }
             text.append(NSAttributedString(string: name, attributes: plain.merging([.link: url]) { $1 }))

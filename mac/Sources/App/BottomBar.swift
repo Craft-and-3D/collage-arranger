@@ -598,52 +598,105 @@ private struct SpacingPanel: View {
     }
 }
 
-/// A field whose words show on the sheet while they are typed, and go in the document when the typing pauses.
+/// The editor of a text or a caption. What is typed shows on the page at once, and goes in the document when the typing pauses.
 private struct WordsField: View {
     @Binding var document: CollageDocument
     var model: WindowModel
     let id: UUID
     let title: String
-    let words: String
+    let parts: [TextPart]
+    let background: String
+    let text: RichText
     var tall = false
-    @State private var draft = ""
-    @FocusState private var focused: Bool
 
     var body: some View {
-        Group {
-            if tall {
-                TextEditor(text: $draft).font(.system(size: 13)).frame(height: 72).scrollContentBackground(.hidden).padding(4)
-                    .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6)).floatingBorder(6)
-            } else {
-                TextField(title, text: $draft, prompt: Text("None"), axis: .vertical).lineLimit(1...4)
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 4) {
+                if tall {
+                    let kinds = Set(text.touched.map(\.kind))
+                    Picker("Kind of paragraph", selection: Binding(get: { kinds.count == 1 ? kinds.first : nil }, set: { if let k = $0 { text.setKind(k) } })) {
+                        if kinds.count != 1 { Text("Mixed").tag(BlockKind?.none) }
+                        Text("Heading 1").tag(BlockKind?.some(.h1))
+                        Text("Heading 2").tag(BlockKind?.some(.h2))
+                        Text("Heading 3").tag(BlockKind?.some(.h3))
+                        Text("Paragraph").tag(BlockKind?.some(.p))
+                    }
+                    .labelsHidden().fixedSize()
+                } else { Text(title) }
+                Spacer(minLength: 0)
+                Toggle(isOn: Binding(get: { text.style.bold }, set: { _ in text.toggleBold() })) { Image(systemName: "bold").frame(width: 14) }
+                    .toggleStyle(.button).accessibilityLabel("Bold").help("Bold (⌘B)")
+                Toggle(isOn: Binding(get: { text.style.italic }, set: { _ in text.toggleItalic() })) { Image(systemName: "italic").frame(width: 14) }
+                    .toggleStyle(.button).accessibilityLabel("Italic").help("Italic (⌘I)")
+                ColorPicker("Color of the selected text", selection: Binding(get: { Color(hex: text.style.color.isEmpty ? text.touched.first?.look.color ?? "#333333" : text.style.color) },
+                                                                            set: { text.setColor($0.hex) }), supportsOpacity: false)
+                    .labelsHidden().help("Color of the selected text")
             }
+            RichTextField(text: text, title: title, background: background).frame(height: tall ? 96 : 46)
+                .clipShape(RoundedRectangle(cornerRadius: 6)).floatingBorder(6)
         }
-        .focused($focused)
-        .accessibilityLabel(title)
-        .onAppear { draft = words }
-        .onChange(of: words) { _, now in if model.typing?.id != id { draft = now } }
-        .onChange(of: draft) { _, now in if now != words || model.typing?.id == id { model.type(now, into: id) } }
-        .onChange(of: focused) { _, on in if !on { model.endTyping(saveTo: $document) } }
-        .task(id: draft) {
+        .onAppear {
+            text.changed = { parts, now in
+                model.type(parts, into: id)
+                if now { model.endTyping(saveTo: $document) }
+            }
+            text.load(parts, selectAll: true)
+        }
+        .onChange(of: parts) { _, now in if model.typing?.id != id { text.load(now, selectAll: false) } }
+        .task(id: text.edits) {
             try? await Task.sleep(for: .milliseconds(700))
             if !Task.isCancelled { model.endTyping(saveTo: $document) }
         }
         .onDisappear { model.endTyping(saveTo: $document) }
         .onChange(of: model.editText, initial: true) { old, now in
             // Only a text asks for the cursor.
-            if tall, now > 0, model.wantsCursor { model.wantsCursor = false; DispatchQueue.main.async { focused = true } }
+            if tall, now > 0, model.wantsCursor {
+                model.wantsCursor = false
+                DispatchQueue.main.async { text.view.window?.makeFirstResponder(text.view); text.view.selectAll(nil) }
+            }
         }
     }
 }
 
-private struct FontPicker: View {
-    let title: String
-    @Binding var font: TextFont
+/// Font, size, alignment and direction, each nil when what is selected differs.
+private struct LookRows: View {
+    let looks: [TextLook]
+    let sizes: ClosedRange<Double>
+    let change: ((inout TextLook) -> Void) -> Void
+    /// The ones this Mac has.
+    private static let fonts = FontInfo.all.filter(Fonts.has)
+
+    private func one<V: Hashable>(_ path: WritableKeyPath<TextLook, V>) -> Binding<V?> {
+        Binding(get: { Swift.Set(looks.map { $0[keyPath: path] }).count == 1 ? looks[0][keyPath: path] : nil }, set: { v in if let v { change { $0[keyPath: path] = v } } })
+    }
     var body: some View {
-        Picker(title, selection: $font) {
-            Text("Sans (Heebo)").tag(TextFont.sans)
-            Text("Serif (Frank Ruhl)").tag(TextFont.serif)
-            Text("Handwritten (Amatic)").tag(TextFont.hand)
+        let font = one(\.font), size = one(\.size)
+        Picker("Font", selection: font) {
+            if let id = font.wrappedValue, !Self.fonts.contains(where: { $0.id == id }) { Text((FontInfo.named(id)?.name ?? id) + " (missing)").tag(String?.some(id)) }
+            if font.wrappedValue == nil { Text("Mixed").tag(String?.none) }
+            ForEach(FontGroup.allCases, id: \.self) { g in
+                Section(g.title) { ForEach(Self.fonts.filter { $0.group == g && $0.like == nil }) { Text($0.name).tag(String?.some($0.id)) } }
+            }
+            Section("Mac Only") { ForEach(Self.fonts.filter { $0.like != nil }) { Text($0.name).tag(String?.some($0.id)) } }
+        }
+        if let f = font.wrappedValue.flatMap(FontInfo.named), let like = f.like.flatMap(FontInfo.named) {
+            Text("Comes with the Mac. Elsewhere it is shown in \(like.name).").font(.callout).foregroundStyle(.secondary)
+        }
+        LabeledContent("Size") {
+            NumberBox(title: "Size", value: Binding(get: { size.wrappedValue ?? looks.first?.size ?? 12 }, set: { size.wrappedValue = $0 }), range: sizes, step: 1,
+                      show: { looks.contains { $0.size != looks[0].size } ? "" : "\(mm($0)) pt" }, read: { readMM($0) }, width: 60)
+        }
+        Picker("Align", selection: one(\.align)) {
+            Image(systemName: "text.alignleft").accessibilityLabel("Left").tag(TextAlign?.some(.left))
+            Image(systemName: "text.aligncenter").accessibilityLabel("Center").tag(TextAlign?.some(.center))
+            Image(systemName: "text.alignright").accessibilityLabel("Right").tag(TextAlign?.some(.right))
+        }
+        .pickerStyle(.segmented)
+        Picker("Direction", selection: one(\.dir)) {
+            if one(\.dir).wrappedValue == nil { Text("Mixed").tag(TextFlow?.none) }
+            Text("Automatic").tag(TextFlow?.some(.auto))
+            Text("Left to Right").tag(TextFlow?.some(.ltr))
+            Text("Right to Left").tag(TextFlow?.some(.rtl))
         }
     }
 }
@@ -673,27 +726,36 @@ private struct TextPanel: View {
     var model: WindowModel
     let text: TextBlock
 
+    @State private var rich = RichText(split: true, most: Limits.text)
+
     private func bind<V>(_ path: WritableKeyPath<TextBlock, V>) -> Binding<V> {
-        Binding(get: { (document.collage[text.id]?.text ?? text)[keyPath: path] }, set: { v in document.collage.update(text.id, text: { $0[keyPath: path] = v }) })
+        Binding(get: { (document.collage[text.id]?.text ?? text)[keyPath: path] }, set: { v in
+            model.endTyping(saveTo: $document)
+            document.collage.update(text.id, text: { $0[keyPath: path] = v })
+        })
+    }
+    private var note: String {
+        guard document.collage.placed(model.page).contains(where: { $0.id == text.id && $0.text?.cut == true }) else {
+            return text.fit == .cut ? "The text keeps its size. Lines that don’t fit are left out." : "Text that doesn’t fit its place is made smaller."
+        }
+        return text.fit == .cut ? "Some lines don’t fit and are left out." : "Even at the smallest size, some lines don’t fit and are left out."
     }
 
     var body: some View {
         Form {
             Section {
-                WordsField(document: $document, model: model, id: text.id, title: "Text", words: text.text, tall: true)
-                    .help("Text that doesn’t fit its place is made smaller.")
-                FontPicker(title: "Font", font: bind(\.font))
-                LabeledContent("Size") {
-                    Toggle("Bold", isOn: bind(\.bold)).toggleStyle(.checkbox).padding(.trailing, 6)
-                    NumberBox(title: "Size", value: bind(\.size), range: TextBlock.sizes, step: 1, show: { "\(mm($0)) pt" }, read: { readMM($0) }, width: 60)
-                }
-                Picker("Align", selection: bind(\.align)) {
-                    Image(systemName: "text.alignleft").accessibilityLabel("Left").tag(TextAlign.left)
-                    Image(systemName: "text.aligncenter").accessibilityLabel("Center").tag(TextAlign.center)
-                    Image(systemName: "text.alignright").accessibilityLabel("Right").tag(TextAlign.right)
+                WordsField(document: $document, model: model, id: text.id, title: "Text", parts: text.parts, background: text.fill.isEmpty ? document.collage.settings.color : text.fill, text: rich, tall: true)
+                LookRows(looks: rich.touched.map(\.look), sizes: TextBlock.sizes) { rich.edit($0) }
+            } footer: {
+                Text("Font, size, alignment and direction are for the paragraphs you select.").font(.callout).foregroundStyle(.secondary)
+            }
+            Section {
+                Picker("If it doesn’t fit", selection: bind(\.fit)) {
+                    Text("Shrink").tag(TextFit.shrink)
+                    Text("Cut off").tag(TextFit.cut)
                 }
                 .pickerStyle(.segmented)
-                ColorPicker("Color", selection: Binding(get: { Color(hex: text.color) }, set: { bind(\.color).wrappedValue = $0.hex }), supportsOpacity: false)
+                Text(note).font(.callout).foregroundStyle(.secondary)
                 LabeledContent("Background") {
                     if !text.fill.isEmpty {
                         ColorPicker("Background color", selection: Binding(get: { Color(hex: text.fill) }, set: { bind(\.fill).wrappedValue = $0.hex }), supportsOpacity: false).labelsHidden()
@@ -712,6 +774,13 @@ private struct PhotoPanel: View {
     @Binding var document: CollageDocument
     var model: WindowModel
     let photo: Photo
+    @State private var rich = RichText(split: false, most: Limits.caption)
+
+    /// The look of all captions, or of this one.
+    private func edit(_ change: (inout TextLook) -> Void) {
+        model.endTyping(saveTo: $document)
+        if photo.caption.look == nil { change(&document.collage.settings.captions) } else { document.collage.update(photo.id, photo: { p in if var l = p.caption.look { change(&l); p.caption.look = l } }) }
+    }
 
     var body: some View {
         let drawing = PhotoReader.kind(of: photo.data) == .svg
@@ -739,14 +808,16 @@ private struct PhotoPanel: View {
                 }
             }
             Section {
-                WordsField(document: $document, model: model, id: photo.id, title: "Caption", words: photo.caption)
-                if !photo.caption.isEmpty {
-                    FontPicker(title: "Caption font", font: $document.collage.settings.captions.font)
-                    LabeledContent("Caption size") {
-                        NumberBox(title: "Caption size", value: $document.collage.settings.captions.size, range: TextBlock.captionSizes, step: 1, show: { "\(mm($0)) pt" }, read: { readMM($0) }, width: 60)
-                    }
-                    ColorPicker("Caption color", selection: Binding(get: { Color(hex: document.collage.settings.captions.color) }, set: { document.collage.settings.captions.color = $0.hex }), supportsOpacity: false)
-                    Text("All captions look the same.").font(.callout).foregroundStyle(.secondary)
+                let shared = document.collage.settings.captions, look = photo.caption.look ?? shared
+                WordsField(document: $document, model: model, id: photo.id, title: "Caption", parts: [TextPart(look: look, runs: photo.caption.runs)], background: document.collage.settings.color, text: rich)
+                if !(rich.touched.first?.runs ?? photo.caption.runs).isEmpty || !photo.caption.isEmpty {
+                    Toggle("Different style for this caption", isOn: Binding(get: { photo.caption.look != nil }, set: { on in
+                        model.endTyping(saveTo: $document)
+                        document.collage.update(photo.id, photo: { $0.caption.look = on ? shared : nil })
+                    }))
+                    LookRows(looks: [look], sizes: TextBlock.captionSizes, change: edit)
+                    ColorPicker("Color", selection: Binding(get: { Color(hex: look.color) }, set: { c in edit { $0.color = c.hex } }), supportsOpacity: false)
+                    Text(photo.caption.look == nil ? "All captions look like this." : "Only this caption looks like this.").font(.callout).foregroundStyle(.secondary)
                 }
             }
             PlaceSection(document: $document, model: model, id: photo.id)

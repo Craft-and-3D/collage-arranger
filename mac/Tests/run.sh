@@ -3,5 +3,5 @@
 set -euo pipefail
 cd "${0:A:h}/.."
 mkdir -p build
-swiftc -O -swift-version 5 -o build/collage-tests Tests/main.swift Sources/Core/*.swift Sources/IO/*.swift Sources/Render/*.swift
+swiftc -O -swift-version 5 -o build/collage-tests Tests/main.swift Sources/Core/*.swift Sources/IO/*.swift Sources/Render/*.swift Sources/App/RichText.swift
 build/collage-tests "$PWD/.." "$PWD/../fixtures/web.collage"

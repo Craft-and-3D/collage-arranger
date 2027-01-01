@@ -119,7 +119,7 @@ A photo covers its box. Its full drawn size is `W = max(w, h × r) × zoom`, `H 
 
 A caption is one block without a `kind`.
 
-**Fonts.** `fonts.json` lists them. Those under `fonts` are open Google fonts whose files are in `fonts/` (`file` + `-Regular`, `-Bold` and, with `italics`, `-Italic` and `-BoldItalic`). Both apps carry them, so lines break the same everywhere. Those under `mac` come with macOS, and only the Mac app uses them; everywhere else the font named by `like` takes their place, the project keeps the choice, and the app says so. They are never put in the HTML export, which names the Mac font and carries the one `like` it. Italic in a font without italics is the upright slanted by 0.2.
+**Fonts.** `fonts.json` lists them. Those under `fonts` are open Google fonts whose files are in `fonts/` (`file` + `-Regular`, `-Bold` and, with `italics`, `-Italic` and `-BoldItalic`). Both apps carry them, so lines break the same everywhere. Those under `mac` come with macOS, and only the Mac app uses them; everywhere else the font named by `like` takes their place, the project keeps the choice, and the app says so. They are never put in the HTML export, which names the Mac font and carries the one `like` it. Italic in a font without italics is the upright slanted by 0.25.
 
 **Width** of a run = the sum of its characters' advances in the font (`hmtx`), with no kerning and no ligatures. A character is a Unicode code point. One that the font doesn't have comes from the `fallback` font of its `group`, in the same style. One that isn't there either counts as 1 em, and is drawn with a system font. Arabic and the scripts of India need their letters joined, so they are always drawn that way.
 

@@ -6,8 +6,6 @@ enum LayoutMode: String, Codable, Sendable, CaseIterable {
     case masonry, justified, grid, lanes, places
     static let flows: [LayoutMode] = [.masonry, .justified, .grid, .lanes]
 }
-enum TextFont: String, Codable, Sendable, CaseIterable { case sans, serif, hand }
-
 /// One sheet's layout. `perPage` and `strips` belong to the flowing modes, `places` to `.places`.
 struct SheetLayout: Equatable, Sendable {
     var mode = LayoutMode.masonry
@@ -53,12 +51,6 @@ struct Arrangement: Identifiable, Sendable {
     }
 }
 
-struct CaptionStyle: Equatable, Codable, Sendable {
-    var font = TextFont.sans
-    var size = 9.0
-    var color = "#333333"
-}
-
 /// A layout for every so many sheets, in place of the usual one.
 struct Alternating: Equatable, Sendable {
     var every: Int
@@ -75,7 +67,8 @@ struct Settings: Equatable, Sendable {
     var landscape = false
     var gap = 2.0, margin = 6.0
     var color = "#ffffff"
-    var captions = CaptionStyle()
+    /// How captions look that have no look of their own.
+    var captions = TextLook.caption
 
     var pageSize: (w: Double, h: Double) { landscape ? (height, width) : (width, height) }
     /// The alternating layout due on a sheet: the rarer one where several meet, and of equal ones the last.

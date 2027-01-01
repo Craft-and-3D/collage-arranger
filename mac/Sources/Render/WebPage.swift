@@ -20,12 +20,30 @@ enum WebPage {
 
     private static func dataURL(_ type: String, _ data: Data) -> String { "data:\(type);base64,\(data.base64EncodedString())" }
 
-    private static func text(_ t: TextDraw) -> String {
-        let lines = t.lines.map { l in
+    /// A file's family in CSS. Its weight and slant are apart.
+    private static func family(_ file: String) -> String { file.split(separator: "-")[0] + "-c" }
+    /// The font, what stands in for a Mac font, and where missing characters come from.
+    private static func families(_ id: String) -> String {
+        let f = FontInfo.named(id)!, own = family(f.file + "-"), other = family(FontInfo.named(f.fallback)!.file + "-")
+        return ((f.like == nil ? [] : ["'\(f.name)'"]) + [own] + (other == own ? [] : [other]) + ["sans-serif"]).joined(separator: ",")
+    }
+    private static func look(_ s: TextStyle) -> String { (s.bold ? "font-weight:700;" : "") + (s.italic ? "font-style:italic;" : "") + "fill:\(s.color)" }
+    /// The lines of one block, as text in an SVG the size of the whole box.
+    private static func drawing(_ t: TextDraw, _ lines: [TextDraw.Line]) -> String {
+        let all = lines.filter { !$0.runs.isEmpty }.map { l in
             // With a right-to-left direction, x is the line's right end.
-            "<text x=\"\(n((l.rtl ? l.x + l.w : l.x) - t.box.x))\" y=\"\(n(l.y - t.box.y))\"\(l.rtl ? " direction=\"rtl\"" : "")>\(escape(l.text))</text>"
+            let only = l.runs.count == 1 ? l.runs[0] : nil
+            return "<text x=\"\(n((l.rtl ? l.x + l.w : l.x) - t.box.x))\" y=\"\(n(l.y - t.box.y))\"\(l.rtl ? " direction=\"rtl\"" : "") style=\"font-size:\(n(l.size * TextSetter.point))px;font-family:\(families(l.font))\(only.map { ";" + look($0.style) } ?? "")\">"
+                + (only.map { escape($0.text) } ?? l.runs.map { "<tspan style=\"\(look($0.style))\">\(escape($0.text))</tspan>" }.joined()) + "</text>"
         }
-        return "<svg viewBox=\"0 0 \(n(t.box.w)) \(n(t.box.h))\" style=\"font:\(t.bold ? 700 : 400) \(n(t.size * TextSetter.point))px \(t.font.rawValue)-c;fill:\(t.color)\(t.fill.isEmpty ? "" : ";background:\(t.fill)")\">\(lines.joined(separator: "\n"))</svg>"
+        return "<svg viewBox=\"0 0 \(n(t.box.w)) \(n(t.box.h))\">\(all.joined(separator: "\n"))</svg>"
+    }
+    /// Every block in the element that says what it is.
+    private static func text(_ t: TextDraw) -> String {
+        t.kinds.enumerated().map { i, kind in
+            let lines = t.lines.filter { $0.part == i && !$0.runs.isEmpty }
+            return lines.isEmpty ? "" : "<\(kind.rawValue)>\(drawing(t, lines))</\(kind.rawValue)>"
+        }.joined()
     }
 
     private static func picture(_ photo: Photo, _ f: Box, dpi: Int) throws -> (src: String, still: String?) {
@@ -39,15 +57,15 @@ enum WebPage {
 
     /// One item as a grid cell. `shared`: a caption that lines up with its row's through subgrid.
     private static func cell(_ p: Placed, number: Int, dpi: Int, style: String, shared: Bool = false) throws -> String {
-        guard let photo = p.item.photo else { return "<div style=\"\(style)\">\(p.text.map(text) ?? "")</div>" }
+        guard let photo = p.item.photo else { return "<div class=\"text\" style=\"\(p.text.map { $0.fill.isEmpty ? "" : "background:\($0.fill);" } ?? "")\(style)\">\(p.text.map(text) ?? "")</div>" }
         let f = p.frame, b = p.box, (src, still) = try picture(photo, f, dpi: dpi)
-        let alt = photo.caption.isEmpty ? "Photo \(number)" : photo.caption
+        let alt = photo.caption.isEmpty ? "Photo \(number)" : photo.caption.words
         var img = "<img alt=\"\(escape(alt))\" style=\"left:\(share(f.x, b.w));top:\(share(f.y, b.h));width:\(share(f.w, b.w));height:\(share(f.h, b.h))\" src=\"\(src)\">"
         if let still { img = "<picture><source media=\"(prefers-reduced-motion:reduce)\" srcset=\"\(still)\">\(img)</picture>" }
         guard let caption = p.text else { return "<div style=\"\(style)\">\(img)</div>" }
         let inner = b.w < p.cell.w - 0.001 ? " style=\"width:\(share(b.w, p.cell.w));justify-self:center\"" : ""
         let rows = shared ? "grid-row:1/3;grid-template-rows:subgrid" : "grid-template-rows:\(tracks([b.h, p.cell.h - b.h]))"
-        return "<figure style=\"\(rows);\(style)\"><div\(inner)>\(img)</div><figcaption>\(text(caption))</figcaption></figure>"
+        return "<figure style=\"\(rows);\(style)\"><div\(inner)>\(img)</div><figcaption>\(drawing(caption, caption.lines))</figcaption></figure>"
     }
 
     private static func sheet(_ c: Collage, page: Int, count: inout Int, dpi: Int, plan: Plan, placed: [Placed]) throws -> String {
@@ -87,22 +105,24 @@ enum WebPage {
 
     static func make(_ c: Collage, title: String, dpi: Int, step: Renderer.Step = { _ in }) throws -> Data {
         let size = c.settings.pageSize, w = n(size.w), h = n(size.h)
-        var body = Data(), count = 0, faces: Set<String> = []
+        var body = Data(), count = 0, files: Set<String> = []
         for page in 0..<c.pageCount {
             try step(page)
             let plan = c.plan(page), placed = c.placed(page, plan: plan, setter: Fonts.setter)
-            for t in placed.compactMap(\.text) {
-                faces.insert("@font-face{font-family:\(t.font.rawValue)-c;font-weight:\(t.bold ? 700 : 400);src:url(\(dataURL("font/ttf", Fonts.data(t.font, bold: t.bold))))}")
-            }
+            for l in placed.compactMap(\.text).flatMap(\.lines) { for r in l.runs { files.formUnion(Fonts.files(l.font, r)) } }
             body.append(contentsOf: try sheet(c, page: page, count: &count, dpi: dpi, plan: plan, placed: placed).utf8)
         }
-        let css = faces.sorted().joined() + """
+        let faces = files.sorted().map { f in
+            "@font-face{font-family:\(family(f));font-weight:\(f.contains("-Bold") ? 700 : 400);font-style:\(f.hasSuffix("Italic") ? "italic" : "normal");src:url(\(dataURL("font/ttf", Fonts.data(f))))}"
+        }
+        let css = faces.joined() + """
         body{margin:0;padding:4vmin;background:#e9e9e9;display:grid;gap:4vmin;justify-items:center}
         section{container-type:size;overflow:hidden;width:min(100%,calc(92vh*\(n(size.w / size.h))));aspect-ratio:\(w)/\(h);box-shadow:0 2px 14px #0003;print-color-adjust:exact;-webkit-print-color-adjust:exact}
         .sheet{--mm:calc(100cqw/\(w));box-sizing:border-box;width:100%;height:100%;position:relative;display:grid}
         .strip,figure{display:grid}.sheet *{min-width:0;min-height:0}.sheet div,figure,figcaption{position:relative;overflow:hidden;margin:0}
         img{position:absolute;display:block;max-width:none}
         svg{position:absolute;left:0;bottom:0;display:block;width:100%;font-kerning:none;font-variant-ligatures:none;white-space:pre}
+        .text>*{position:absolute;inset:0;margin:0;font-weight:400;pointer-events:none}.text svg{height:100%}.text text{pointer-events:auto}
         .lanes>*{position:absolute!important;left:var(--x);top:var(--y);width:var(--w)}
         @supports (display:grid-lanes){.lanes{display:grid-lanes;grid-template-columns:var(--lanes);align-content:start}.lanes>*{position:relative!important;left:auto;top:auto;width:auto;grid-column:var(--lane)}}
         @page{size:\(w)mm \(h)mm;margin:0}

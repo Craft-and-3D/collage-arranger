@@ -50,15 +50,33 @@ struct StoredLayout: Decodable {
     var mode: LayoutMode, perPage, strips: Int?, places: String?
     var layout: SheetLayout { SheetLayout(mode: mode, perPage: perPage ?? 9, strips: strips ?? 0, places: places ?? "") }
 }
+typealias TestCaption = Caption
 struct SheetFixtures: Decodable {
     struct Alternate: Decodable { var every: Int, layout: StoredLayout }
     struct Flow: Decodable { var layout: StoredLayout, alternating: [Alternate], layouts: [StoredLayout], sheets: [String: StoredLayout], items: Int, ranges: [[Int]] }
     struct Case: Decodable { var name: String, layout: StoredLayout, page: Int, width, height, gap, margin: Double, ratios: [Double], offsets: [String: Double], key: String, boxes: [[Double]] }
-    struct Text: Decodable { var text: String, font: TextFont, bold: Bool, size, width, height, fitted: Double, lines: [String] }
+    struct Run: Decodable { var text: String, bold, italic: Bool?, color: String? }
+    struct Look: Decodable {
+        var kind: BlockKind?, font: String?, size: Double?, align: TextAlign?, dir: TextFlow?, runs: [Run]?
+        func look(_ d: TextLook) -> TextLook { TextLook(font: font ?? d.font, size: size ?? d.size, align: align ?? d.align, dir: dir ?? d.dir, color: "#000000") }
+        var part: TextPart { TextPart(kind: kind ?? .p, look: look(TextLook(size: 12, align: .left)), runs: SheetFixtures.runs(runs ?? [])) }
+    }
+    static func runs(_ r: [Run]) -> [TextRun] { r.map { TextRun(text: $0.text, style: TextStyle(bold: $0.bold ?? false, italic: $0.italic ?? false, color: $0.color ?? "")) } }
+    struct Line: Decodable { var block: Int, text: String, rtl: Bool, x, y, w: Double }
+    struct Set: Decodable { var scale: Double, cut: Bool, lines: [Line] }
+    struct Text: Decodable { var name: String, blocks: [Look], fit: TextFit, width, height, scale: Double, cut: Bool, lines: [Line] }
     struct Caption: Decodable {
-        struct Style: Decodable { var font: TextFont, size: Double }
-        struct Item: Decodable { var box: [Double], caption: [Double]?, size: Double?, lines: [String]? }
-        var name: String, layout: StoredLayout, width, height, gap, margin: Double, ratios: [Double], captions: [String], style: Style, items: [Item]
+        struct Words: Decodable {
+            var caption: TestCaption
+            init(from d: Decoder) throws {
+                if let s = try? d.singleValueContainer().decode(String.self) { caption = TestCaption(s); return }
+                struct Rich: Decodable { var runs: [Run], style: Look? }
+                let r = try Rich(from: d)
+                caption = TestCaption(runs: SheetFixtures.runs(r.runs), look: r.style?.look(.caption))
+            }
+        }
+        struct Item: Decodable { var box: [Double], caption: [Double]?, text: Set? }
+        var name: String, layout: StoredLayout, width, height, gap, margin: Double, ratios: [Double], captions: [Words], style: Look, items: [Item]
     }
     var flow: [Flow], layout: [Case], text: [Text], captions: [Caption]
 }
@@ -76,22 +94,71 @@ for c in more.layout {
     check(plan.boxes.count == c.boxes.count && zip(plan.boxes, c.boxes).allSatisfy { near($0, $1) }, "layout: \(c.name): \(plan.boxes)")
     check(plan.edges.allSatisfy { $0.lo <= $0.offset + 1e-6 && $0.offset <= $0.hi + 1e-6 && $0.span > 0 }, "borders: \(c.name)")
 }
+func same(_ t: TextDraw, _ want: SheetFixtures.Set, x: Double, y: Double) -> Bool {
+    near(t.scale, want.scale) && t.cut == want.cut && t.lines.count == want.lines.count && zip(t.lines, want.lines).allSatisfy { a, b in
+        a.part == b.block && a.text == b.text && a.rtl == b.rtl && near(a.x - x, b.x) && near(a.y - y, b.y) && near(a.w, b.w)
+    }
+}
+func drawnWidth(_ l: TextDraw.Line) -> Double { CTLineGetTypographicBounds(Fonts.line(l), nil, nil, nil) * TextSetter.point }
 for c in more.text {
-    let t = Fonts.setter.fit(c.text, font: c.font, bold: c.bold, size: c.size, w: c.width, h: c.height)
-    check(t.size == c.fitted && t.lines.map(\.text) == c.lines, "text “\(c.text.prefix(20))”: \(t.size) \(t.lines.map(\.text))")
+    let box = Box(x: 0, y: 0, w: c.width, h: c.height), t = Fonts.setter.set(c.blocks.map(\.part), c.fit, box: box, inner: box, fill: "", top: false)
+    check(same(t, .init(scale: c.scale, cut: c.cut, lines: c.lines), x: 0, y: 0), "text, \(c.name): \(t.scale) \(t.cut) \(t.lines.map { ($0.part, $0.text, $0.x, $0.y, $0.w) })")
     // What gets drawn must be as wide as what was measured.
-    if let l = t.lines.first, !l.text.isEmpty, c.text.unicodeScalars.allSatisfy({ $0.value < 0x700 }) {
-        let drawn = CTLineGetTypographicBounds(Fonts.line(l.text, c.font, bold: c.bold, size: t.size, rtl: TextSetter.isRTL(l.text), color: Renderer.color("#000000")), nil, nil, nil) * TextSetter.point
-        check(abs(drawn - l.w) < 0.05, "drawn width of “\(l.text)”: \(drawn) for \(l.w)")
+    for l in t.lines where !l.text.isEmpty && l.text.unicodeScalars.allSatisfy({ $0.value < 0x590 || (0x5D0...0x5EA).contains($0.value) }) {
+        check(abs(drawnWidth(l) - l.w) < 0.05, "drawn width of “\(l.text)”: \(drawnWidth(l)) for \(l.w)")
     }
 }
 for c in more.captions {
     let s = Settings(base: c.layout.layout, width: c.width, height: c.height, gap: c.gap, margin: c.margin), plan = LayoutEngine.plan(s, s.base, ratios: c.ratios)
-    let out = Fonts.setter.captions(plan.boxes, captions: c.captions, ratios: c.ratios, style: CaptionStyle(font: c.style.font, size: c.style.size), lanes: c.layout.mode == .lanes)
+    let out = Fonts.setter.captions(plan.boxes, captions: c.captions.map(\.caption), ratios: c.ratios, look: c.style.look(.caption), lanes: c.layout.mode == .lanes)
     for (a, b) in zip(out, c.items) {
         check(near(a.box, b.box) && (a.caption == nil) == (b.caption == nil), "captions: \(c.name): \(a.box)")
-        if let t = a.caption, let box = b.caption { check(near(t.box, box) && t.size == b.size && t.lines.map(\.text) == b.lines, "caption text: \(c.name): \(t)") }
+        if let t = a.caption, let box = b.caption, let want = b.text { check(near(t.box, box) && same(t, want, x: t.box.x, y: t.box.y), "caption text: \(c.name): \(t)") }
     }
+}
+for f in FontInfo.all where f.like != nil {
+    // Apple's fonts aren't in the fixtures: only that they are found and drawn as measured.
+    let part = TextPart(look: TextLook(font: f.id, size: 20), runs: [TextRun(text: "Summer "), TextRun(text: "bold ", style: TextStyle(bold: true)), TextRun(text: "slanted שלום", style: TextStyle(italic: true))])
+    let box = Box(x: 0, y: 0, w: 200, h: 50), t = Fonts.setter.set([part], .shrink, box: box, inner: box, fill: "", top: true)
+    print("· \(f.name): \(Fonts.has(f) ? "here" : "missing, shown in \(f.like!)")")
+    check(t.lines.count == 1 && abs(drawnWidth(t.lines[0]) - t.lines[0].w) < 0.1, "\(f.name): \(drawnWidth(t.lines[0])) for \(t.lines[0].w)")
+}
+
+// The editor: what its keys and controls do to the blocks.
+MainActor.assumeIsolated {
+    let t = RichText(split: true, most: 60)
+    var last: [TextPart] = []
+    t.changed = { parts, _ in last = parts }
+    func type(_ s: String) { t.view.insertText(s, replacementRange: t.view.selectedRange()) }
+    func see() -> [String] { last.map { p in "\(p.kind.rawValue)\(Int(p.look.size)) " + p.runs.map { $0.text + ($0.style.bold ? "*" : "") + ($0.style.italic ? "/" : "") + $0.style.color }.joined(separator: "|") } }
+    t.load([TextPart()], selectAll: true)
+    t.setKind(.h1)
+    type("Summer")
+    type("\n")
+    type("one ")
+    t.toggleBold(); type("two"); t.toggleBold(); type(" three")
+    check(see() == ["h136 Summer*", "p12 one |two*| three"], "typing: \(see())")
+    type("\n"); type("x")
+    t.view.setSelectedRange(NSRange(location: 21, length: 0)); t.view.deleteBackward(nil)
+    check(see() == ["h136 Summer*", "p12 one |two*| threex"], "joining: \(see())")
+    t.view.setSelectedRange(NSRange(location: 7, length: 3)); t.toggleItalic(); t.setColor("#ff0000")
+    check(see()[1] == "p12 one/#ff0000| |two*| threex", "styles: \(see())")
+    t.edit { $0.font = "rubik" }
+    check(last.map(\.look.font) == ["open-sans", "rubik"], "one block's font")
+    t.view.setSelectedRange(NSRange(location: 0, length: 0)); type("\n")
+    check(see().count == 3 && see()[1] == "h136 Summer*", "Return before a heading: \(see())")
+    t.view.setSelectedRange(NSRange(location: 3, length: 9)); type("Z")
+    check(see().count == 2 && see()[1].hasPrefix("h136 SuZ"), "typing over two blocks: \(see())")
+    t.view.setSelectedRange(NSRange(location: t.view.string.utf16.count, length: 0)); type(String(repeating: "y", count: 100))
+    check(last.map(\.words.count).reduce(0, +) < 60, "no longer than it may be")
+    let was = last
+    t.load([TextPart(runs: [TextRun(text: "a\nb")]), TextPart(kind: .h2, runs: [TextRun(text: "c", style: TextStyle(italic: true))])], selectAll: false)
+    check(t.parts.map(\.words) == ["a\nb", "c"] && t.parts[1].runs[0].style.italic && was != t.parts, "loading: \(t.parts)")
+    let caption = RichText(split: false, most: 100)
+    caption.changed = { parts, _ in last = parts }
+    caption.load([TextPart(look: .caption)], selectAll: true)
+    caption.view.insertText("a\nb", replacementRange: caption.view.selectedRange())
+    check(last.count == 1 && last[0].words == "a\nb", "a caption is one block: \(last)")
 }
 
 // Pictures: left half red, right half blue, top strip white, so turns show.
@@ -196,7 +263,7 @@ for c in cases {
         // As the app would write it back, with stand-ins for the photos.
         let items = p.entries.map { e -> Item in
             if p.version == 2, let t = e.block { return .text(t) }
-            return .photo(Photo(id: UUID(), name: e.name ?? "", data: Data(), width: 3, height: 2, ratio: 1.5, frames: 1, crop: Crop(zoom: e.zoom!, x: e.x!, y: e.y!), caption: e.caption ?? "", frame: e.frame ?? 0))
+            return .photo(Photo(id: UUID(), name: e.name ?? "", data: Data(), width: 3, height: 2, ratio: 1.5, frames: 1, crop: Crop(zoom: e.zoom!, x: e.x!, y: e.y!), caption: e.words, frame: e.frame ?? 0))
         }
         let back = Collage(settings: p.settings, items: items, dividers: p.dividers ?? [:])
         let written = ProjectFile(back, files: p.entries.compactMap(\.file))
@@ -205,9 +272,13 @@ for c in cases {
             let want = try JSONDecoder().decode(ProjectFile.self, from: JSONSerialization.data(withJSONObject: (c["project"] as! [String: Any]).filter { $0.key != "layouts" }.merging(reads) { $1 })).settings
             check(p.settings == want, "\(name): \(p.settings.base) \(p.settings.alternating) \(p.settings.own)")
         }
+        if let want = (c["reads"] as? [String: Any])?["items"] {
+            let stored = try JSONSerialization.jsonObject(with: JSONEncoder().encode(written)) as! [String: Any]
+            check((stored["items"] as! NSArray).isEqual(to: want as! [Any]) && (stored["captions"] as! NSDictionary).isEqual(to: (c["reads"] as! [String: Any])["captions"] as! [String: Any]), "\(name): \(stored["items"]!)")
+        }
         check(written.version == c["writes"] as! Int, "\(name): written as version \(written.version)")
         let again = try ProjectFile.decode(JSONEncoder().encode(written))
-        check(again.settings == p.settings && again.entries.count == p.entries.count && again.entries.compactMap(\.block).map(\.text) == p.entries.compactMap(\.block).map(\.text), "\(name): reads back")
+        check(again.settings == p.settings && again.entries.count == p.entries.count && again.entries.compactMap(\.block).map(\.parts) == p.entries.compactMap(\.block).map(\.parts) && again.entries.map(\.words) == p.entries.map(\.words), "\(name): reads back")
     } catch { check(false, "\(name): \(error.localizedDescription)") }
 }
 
@@ -233,13 +304,13 @@ do {
     check(drawing.ratio == 2 && drawing.width == 200 && PhotoReader.kind(of: svg)?.ext == "svg", "SVG size")
     let cleaned = String(decoding: try SVG.prepare(svg).data, as: UTF8.self)
     check(!cleaned.contains("alert") && !cleaned.contains("example.com"), "SVG has nothing to run or load: \(cleaned)")
-    drawing.caption = "A drawing, with its caption"
+    drawing.caption = Caption(runs: [TextRun(text: "A drawing, with "), TextRun(text: "its caption", style: TextStyle(bold: true, color: "#aa0000"))])
     let frames = [[1.0, 0, 0], [0, 1.0, 0], [0, 0, 1.0]]
     var gif = try PhotoReader.read(animation("com.compuserve.gif", frames), name: "a.gif")
     let png = try PhotoReader.read(animation("public.png", frames), name: "a.png")
     check(gif.frames == 3 && png.frames == 3, "frames: \(gif.frames), \(png.frames)")
     gif.frame = 1
-    let title = TextBlock(text: "Summer שלום", font: .hand, bold: true, size: 40, color: "#102030", fill: "#ffee00")
+    let title = TextBlock(fill: "#ffee00", parts: [TextPart(kind: .h1, look: TextLook(font: "amatic-sc", size: 40, color: "#102030"), runs: [TextRun(text: "Summer שלום", style: TextStyle(bold: true))]), TextPart(look: TextLook(font: "mac-helvetica-neue", size: 20), runs: [TextRun(text: "a <b>", style: TextStyle(italic: true))])])
     var c = Collage(items: [.photo(drawing), .photo(gif), .text(title), .photo(png)])
     (c.settings.base, c.settings.alternating) = (SheetLayout(mode: .places, places: "two-rows"), [Alternating(every: 2, layout: SheetLayout(mode: .grid, perPage: 2, strips: 1))])
     (c.settings.margin, c.settings.gap) = (0, 0)
@@ -258,17 +329,17 @@ do {
     check(try Renderer.pdf(alone, title: "t").range(of: Data("/Subtype /Image".utf8)) == nil, "the SVG stays vectors")
 
     let web = String(decoding: try WebPage.make(c, title: "t", dpi: 72), as: UTF8.self)
-    for part in ["data:image/svg+xml", "data:image/gif", "prefers-reduced-motion", "font-face"] { check(web.contains(part), "HTML has \(part)") }
+    for part in ["data:image/svg+xml", "data:image/gif", "prefers-reduced-motion", "font-face", "<h1><svg", "Helvetica Neue", "#60;b"] { check(web.contains(part), "HTML has \(part)") }
     check(web.contains("grid-template:'a'") && !web.contains("alert("), "HTML lays out with areas")
 
     let back = try Collage.open(c.projectData())
     check(back.problems.isEmpty && back.collage.settings == c.settings && back.collage.items.map(\.name) == c.items.map(\.name)
         && back.collage.photos.map(\.frame) == [0, 1, 0] && back.collage.photos[0].caption == drawing.caption && back.collage.photos.map(\.data) == c.photos.map(\.data), "version 2 round trip: \(back.problems)")
 
-    c.insertText(TextBlock(text: "new"), page: 0, after: drawing.id)
-    check(c.items[1].text?.text == "new" && c.items[2].id == gif.id, "a text goes after the chosen photo")
+    c.insertText(TextBlock(parts: [TextPart(runs: [TextRun(text: "new")])]), page: 0, after: drawing.id)
+    check(c.items[1].text?.words == "new" && c.items[2].id == gif.id, "a text goes after the chosen photo")
     c.shufflePhotos()
-    check(c.items[1].text?.text == "new" && c.items[3].id == title.id && Set(c.photos.map(\.id)).count == 3, "shuffle leaves the texts")
+    check(c.items[1].text?.words == "new" && c.items[3].id == title.id && Set(c.photos.map(\.id)).count == 3, "shuffle leaves the texts")
 }
 do {
     let im = PhotoReader.scaled(Data("<svg xmlns='http://www.w3.org/2000/svg' width='50mm' height='100mm'><rect width='100%' height='100%' fill='#00ff00'/><rect x='50%' width='50%' height='50%' fill='#0000ff'/></svg>".utf8), side: 200)!
