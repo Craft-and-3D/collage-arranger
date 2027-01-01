@@ -2,13 +2,14 @@
 
 The Mac app (`mac/`, in this repository) and the web app (its own repository) share no code. Both follow this page, and both must pass the files in `fixtures/`. Change this page and the fixtures first, then both apps.
 
-Lengths are millimeters, measured from the top left of the sheet. Font sizes are points (25.4 / 72 mm). Fixtures compare within 0.01 mm. In the file and in the code a sheet is also called a page.
+Lengths are millimeters, measured from the top left of the sheet. Font sizes are points (25.4 / 72 mm). Fixtures compare within 0.01 mm. A sheet is one page of the collage. The apps say *page* for it, and *sheet* only for the paper and its size.
 
 ## 1. Settings
 
 | Setting | Values | Default |
 |---|---|---|
-| `layouts` | 1 to 12 layouts that take turns (§2) | one `masonry` layout |
+| `layout` | the layout of every sheet that has no other (§2) | `masonry` |
+| `alternating` | up to 8 of `every` (2 to 100) and `layout` (§2) | none |
 | `sheets` | a sheet's own layout, by its number from 0 | none |
 | `paper.width`, `paper.height` | 50 to 1,000 | 210 × 297 (US Letter in the US and Canada) |
 | `paper.landscape` | swaps width and height | false |
@@ -36,7 +37,11 @@ An **item** is a photo or a text block.
 
 ## 2. Sheets
 
-Sheet `n` (from 0) uses `sheets[n]` when it is there, else `layouts[n mod number of layouts]`. So one layout is used on every sheet, two alternate, and so on. A sheet with its own layout still counts as a turn.
+Sheet `n` (from 0) uses the first of these that is there:
+
+1. its own layout, `sheets[n]`;
+2. an alternating layout: one whose `every` divides `n + 1`, so `every` 3 is the 3rd, 6th, 9th… sheet. When there are several, the one with the largest `every` wins (the rarer one), and of equal ones the last in the list;
+3. `layout`.
 
 A sheet holds `perPage` items, or as many as its `places` arrangement has. Items fill the sheets in order. There is always at least one sheet.
 
@@ -133,7 +138,8 @@ A `.collage` file is a ZIP with `project.json` and the original photos in `photo
 ```json
 {
   "format": "collage", "version": 2,
-  "layouts": [ { "mode": "places", "places": "one" }, { "mode": "masonry", "perPage": 9, "strips": 0 } ],
+  "layout": { "mode": "masonry", "perPage": 9, "strips": 0 },
+  "alternating": [ { "every": 2, "layout": { "mode": "places", "places": "one" } } ],
   "sheets": { "3": { "mode": "grid", "perPage": 4, "strips": 2 } },
   "paper": { "width": 210, "height": 297, "landscape": false, "gap": 2, "margin": 6, "color": "#ffffff" },
   "captions": { "font": "sans", "size": 9, "color": "#333333" },
@@ -145,9 +151,14 @@ A `.collage` file is a ZIP with `project.json` and the original photos in `photo
 }
 ```
 
-`caption` and `frame` may be left out. Everything else above is required, except `sheets` and `dividers`.
+`caption` and `frame` may be left out. Everything else above is required, except `alternating`, `sheets` and `dividers`.
 
-**Version 1** files have one layout, in `"layout": { "mode", "perPage", "strips" }` with `masonry` or `justified`, and `photos` (version 2's photos without `type`) in place of `items`. They always open. A writer uses version 1 when the collage needs nothing newer: one `masonry` or `justified` layout, no `sheets`, only photos, no captions or stills other than 0, no SVG, and the default caption style. So older copies of the app open what they can show.
+**Version 1** files have only a `layout`, `masonry` or `justified`, and `photos` (version 2's photos without `type`) in place of `items`. They always open. A writer uses version 1 when the collage needs nothing newer: one `masonry` or `justified` layout, nothing in `alternating` or `sheets`, only photos, no captions or stills other than 0, no SVG, and the default caption style. So older copies of the app open what they can show.
+
+**Files from before 1.1 was finished** have version 2 and, instead of `layout`, a list `layouts` of 1 to 12 that took turns: sheet `n` used `sheets[n]`, else `layouts[n mod k]`, with `k` layouts. Readers turn that into the settings above so that every sheet keeps its layout:
+
+1. `layout` = the first. With `k` of 2 or more, `alternating` = the last one, with `every` = `k`.
+2. Work out the sheets as they were, with the file's items. Each sheet without its own layout whose `n mod k` is from 1 to `k − 2` gets `layouts[n mod k]` as its own (`n` up to 499).
 
 Readers treat the file as untrusted: at most 500 items, 1 GB in all, 100 MB and 100 megapixels a photo, 5 MB of JSON, `sheets` only for 0 to 499. Photo paths must match `photos/` + letters, digits, `.`, `-`, `_`. Checksums must match. Values outside §1, an unknown `mode`, `type`, `font` or `places`, and text that is too long are refused. Offsets must be finite, within ±1,000. Unknown keys are ignored; another `version` is refused.
 

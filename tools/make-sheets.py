@@ -10,10 +10,14 @@ fl = math.floor
 
 # --- §2 ---
 def capacity(l): return len({c for row in PLACES[l["places"]] for c in row.split()}) if l["mode"] == "places" else l["perPage"]
-def sheets(layouts, own, n):
+def layout_of(base, alternating, own, n):
+    if str(n) in own: return own[str(n)]
+    due = [(a["every"], i, a["layout"]) for i, a in enumerate(alternating) if (n+1) % a["every"] == 0]
+    return max(due, key=lambda d: d[:2])[2] if due else base
+def sheets(pick, n):
     out, at = [], 0
     while at < n or not out:
-        l = own.get(str(len(out)), layouts[len(out) % len(layouts)])
+        l = pick(len(out))
         out.append([at, min(n, at + capacity(l))]); at += capacity(l)
     return out
 
@@ -141,9 +145,11 @@ case("places, fewer photos than places", pl("corner"), [1, 1.5, .7], w=297, h=21
 case("places, moved dividers", pl("pinwheel"), [1]*5, {"col1": 10, "row2": -15})
 case("places, impossible columns ignored, rows kept", pl("pinwheel"), [1]*5, {"col1": 190, "row2": -15})
 case("places, squeezed gap", pl("title-four"), [1]*5, w=50, h=50, gap=10, m=20)
-flows = [{"layouts": L, "sheets": S, "items": n, "ranges": sheets(L, S, n)} for L, S, n in [
-  ([flow("masonry")], {}, 0), ([flow("masonry")], {}, 9), ([flow("masonry")], {}, 10),
-  ([pl("one"), flow("grid", 4)], {}, 12), ([pl("one"), pl("corner"), flow("lanes", 3)], {"1": pl("two-rows"), "7": pl("one")}, 20), ([pl("one")], {"0": flow("masonry", 5)}, 5)]]
+alt = lambda every, l: {"every": every, "layout": l}
+flows = [{"layout": L, "alternating": A, "sheets": S, "items": n, "ranges": (R := sheets(lambda i: layout_of(L, A, S, i), n)), "layouts": [layout_of(L, A, S, i) for i in range(len(R))]} for L, A, S, n in [
+  (flow("masonry"), [], {}, 0), (flow("masonry"), [], {}, 9), (flow("masonry"), [], {}, 10),
+  (flow("grid", 4), [alt(2, pl("one"))], {}, 12), (flow("grid", 4), [alt(3, pl("one")), alt(2, pl("two-rows"))], {}, 30), (flow("grid", 4), [alt(2, pl("two-rows")), alt(3, pl("one")), alt(3, pl("corner"))], {"5": flow("lanes", 7)}, 50),
+  (pl("one"), [alt(2, pl("corner"))], {"1": pl("two-rows"), "7": pl("one")}, 20), (pl("one"), [alt(100, flow("grid", 5))], {}, 110), (pl("one"), [], {"0": flow("masonry", 5)}, 5)]]
 long = "A quiet morning by the lake, before anyone else was awake.  We made coffee and watched the fog lift."
 heb = "בוקר שקט ליד האגם, לפני שמישהו התעורר. הכנו קפה וצפינו בערפל"
 texts = []
@@ -164,21 +170,35 @@ paper = {"width": 210, "height": 297, "landscape": False, "gap": 2, "margin": 6,
 style = {"font": "sans", "size": 9, "color": "#333333"}
 photo = {"type": "photo", "file": "photos/0001.jpg", "name": "A.jpg", "zoom": 1, "x": .5, "y": .5}
 text = {"type": "text", "text": "Hi", "font": "sans", "bold": False, "size": 18, "align": "center", "color": "#333333", "fill": ""}
-v2 = {"format": "collage", "version": 2, "layouts": [pl("one"), flow("masonry")], "sheets": {"3": flow("grid", 4, 2)}, "paper": paper, "captions": style, "items": [{**photo, "caption": "x", "frame": 2}, text], "dividers": {"k": {"col1": 1, "row2": -2, "band1": 1, "cell0-1": 1}}}
+v2 = {"format": "collage", "version": 2, "layout": flow("masonry"), "alternating": [alt(2, pl("one"))], "sheets": {"3": flow("grid", 4, 2)}, "paper": paper, "captions": style, "items": [{**photo, "caption": "x", "frame": 2}, text], "dividers": {"k": {"col1": 1, "row2": -2, "band1": 1, "cell0-1": 1}}}
 v1 = {"format": "collage", "version": 1, "layout": flow("justified", 5, 2), "paper": paper, "photos": [{k: v for k, v in photo.items() if k != "type"}], "dividers": {"k": {"band1": 2}}}
 no = lambda d, *ks: {k: v for k, v in d.items() if k not in ks}
-P = [("version 1", True, 1, v1), ("version 2", True, 2, v2), ("no sheets or dividers, unknown key", True, 2, {**no(v2, "sheets", "dividers"), "extra": 1}),
- ("new settings at their defaults are written as version 1", True, 1, {**no(v2, "sheets", "dividers"), "layouts": [flow("masonry")], "items": [photo]}),
- ("grid needs version 2", True, 2, {**no(v2, "sheets", "dividers"), "layouts": [flow("grid")], "items": [photo]}),
- ("an SVG needs version 2", True, 2, {**no(v2, "sheets", "dividers"), "layouts": [flow("masonry")], "items": [{**photo, "file": "photos/0001.svg"}]}),
- ("caption style needs version 2", True, 2, {**no(v2, "sheets", "dividers"), "layouts": [flow("masonry")], "items": [photo], "captions": {**style, "size": 10}})]
-for name, o in [("version 3", {"version": 3}), ("no layouts", {"layouts": []}), ("13 layouts", {"layouts": [pl("one")]*13}), ("unknown mode", {"layouts": [flow("spiral")]}), ("unknown places", {"layouts": [pl("nope")]}),
-  ("perPage 0", {"layouts": [flow("grid", 0)]}), ("strips 1.5", {"layouts": [flow("grid", 9, 1.5)]}), ("sheet 500", {"sheets": {"500": pl("one")}}), ("sheet 01", {"sheets": {"01": pl("one")}}), ("sheet x", {"sheets": {"x": pl("one")}}),
+plain = no(v2, "alternating", "sheets", "dividers")
+def turns(layouts, own, n):
+    """A file from before 1.1 was finished, and the settings it turns into."""
+    k = len(layouts); was = sheets(lambda i: own.get(str(i), layouts[i % k]), n)
+    now = {"layout": layouts[0], "alternating": [alt(k, layouts[-1])] if k > 1 else [], "sheets": {**{str(i): layouts[i % k] for i in range(len(was)) if 1 <= i % k <= k-2}, **own}}
+    assert sheets(lambda i: layout_of(now["layout"], now["alternating"], now["sheets"], i), n) == was
+    return {**no(v2, "layout", "alternating"), "layouts": layouts, "sheets": own, "items": [text]*n}, now
+P = [("version 1", True, 1, v1), ("version 2", True, 2, v2), ("no alternating, sheets or dividers, unknown key", True, 2, {**plain, "extra": 1}),
+ ("new settings at their defaults are written as version 1", True, 1, {**plain, "items": [photo]}),
+ ("an alternating layout needs version 2", True, 2, {**plain, "items": [photo], "alternating": [alt(100, flow("masonry"))]}),
+ ("grid needs version 2", True, 2, {**plain, "layout": flow("grid"), "items": [photo]}),
+ ("an SVG needs version 2", True, 2, {**plain, "items": [{**photo, "file": "photos/0001.svg"}]}),
+ ("caption style needs version 2", True, 2, {**plain, "items": [photo], "captions": {**style, "size": 10}})]
+reads = {}
+for name, args in [("one that took turns", ([pl("corner")], {}, 9)), ("two that took turns", ([pl("one"), flow("masonry")], {"3": flow("grid", 4, 2)}, 40)), ("four that took turns", ([pl("one"), pl("corner"), flow("grid", 4), pl("two-rows")], {"2": pl("one"), "9": flow("lanes", 2)}, 33))]:
+    d, reads[name] = turns(*args); P.append((name, True, 2, d))
+for name, o in [("version 3", {"version": 3}), ("unknown mode", {"layout": flow("spiral")}), ("unknown places", {"layout": pl("nope")}),
+  ("every 1", {"alternating": [alt(1, pl("one"))]}), ("every 101", {"alternating": [alt(101, pl("one"))]}), ("every 2.5", {"alternating": [alt(2.5, pl("one"))]}), ("9 alternating", {"alternating": [alt(2, pl("one"))]*9}), ("alternating without a layout", {"alternating": [{"every": 2}]}), ("alternating not a list", {"alternating": {}}),
+  ("perPage 0", {"layout": flow("grid", 0)}), ("strips 1.5", {"layout": flow("grid", 9, 1.5)}), ("sheet 500", {"sheets": {"500": pl("one")}}), ("sheet 01", {"sheets": {"01": pl("one")}}), ("sheet x", {"sheets": {"x": pl("one")}}),
   ("no captions style", {"captions": None}), ("caption size 99", {"captions": {**style, "size": 99}}), ("caption font", {"captions": {**style, "font": "Arial"}}),
   ("unknown type", {"items": [{**photo, "type": "video"}]}), ("long caption", {"items": [{**photo, "caption": "x"*301}]}), ("frame -1", {"items": [{**photo, "frame": -1}]}), ("outside path", {"items": [{**photo, "file": "../a.jpg"}]}),
   ("long text", {"items": [{**text, "text": "x"*5001}]}), ("text size 5", {"items": [{**text, "size": 5}]}), ("text color", {"items": [{**text, "color": "red"}]}), ("text align", {"items": [{**text, "align": "justify"}]}), ("no fill", {"items": [no(text, "fill")]}),
   ("501 items", {"items": [text]*501}), ("offset name", {"dividers": {"k": {"col": 1}}}), ("offset size", {"dividers": {"k": {"col1": 1001}}})]:
     P.append((name, False, 0, {**v2, **o}))
+old = no(v2, "layout", "alternating")
+for name, o in [("no layout", {}), ("no layouts", {"layouts": []}), ("13 layouts", {"layouts": [pl("one")]*13}), ("one of the layouts unknown", {"layouts": [pl("one"), flow("spiral")]})]: P.append((name, False, 0, {**old, **o}))
 P.append(("version 1 with a new mode", False, 0, {**v1, "layout": flow("grid")}))
-json.dump([{"name": n, "ok": ok, **({"writes": w} if ok else {}), "project": p} for n, ok, w, p in P], open(f"{ROOT}/fixtures/projects.json", "w"), ensure_ascii=False)
+json.dump([{"name": n, "ok": ok, **({"writes": w} if ok else {}), **({"reads": reads[n]} if n in reads else {}), "project": p} for n, ok, w, p in P], open(f"{ROOT}/fixtures/projects.json", "w"), ensure_ascii=False)
 print(len(cases), "layouts,", len(texts), "texts,", len(caps), "captions,", len(P), "projects")
