@@ -772,7 +772,7 @@ private struct TextPanel: View {
 /// The selected photo: its size and sharpness in print, crop, caption, still, swap and remove.
 private struct PhotoPanel: View {
     @Binding var document: CollageDocument
-    var model: WindowModel
+    @Bindable var model: WindowModel
     let photo: Photo
     @State private var rich = RichText(split: false, most: Limits.caption)
 
@@ -811,13 +811,15 @@ private struct PhotoPanel: View {
                 let shared = document.collage.settings.captions, look = photo.caption.look ?? shared
                 WordsField(document: $document, model: model, id: photo.id, title: "Caption", parts: [TextPart(look: look, runs: photo.caption.runs)], background: document.collage.settings.color, text: rich)
                 if !(rich.touched.first?.runs ?? photo.caption.runs).isEmpty || !photo.caption.isEmpty {
-                    Toggle("Different style for this caption", isOn: Binding(get: { photo.caption.look != nil }, set: { on in
-                        model.endTyping(saveTo: $document)
-                        document.collage.update(photo.id, photo: { $0.caption.look = on ? shared : nil })
-                    }))
-                    LookRows(looks: [look], sizes: TextBlock.captionSizes, change: edit)
-                    ColorPicker("Color", selection: Binding(get: { Color(hex: look.color) }, set: { c in edit { $0.color = c.hex } }), supportsOpacity: false)
-                    Text(photo.caption.look == nil ? "All captions look like this." : "Only this caption looks like this.").font(.callout).foregroundStyle(.secondary)
+                    DisclosureGroup("Caption style", isExpanded: $model.captionStyle) {
+                        Toggle("Different style for this caption", isOn: Binding(get: { photo.caption.look != nil }, set: { on in
+                            model.endTyping(saveTo: $document)
+                            document.collage.update(photo.id, photo: { $0.caption.look = on ? shared : nil })
+                        }))
+                        LookRows(looks: [look], sizes: TextBlock.captionSizes, change: edit)
+                        ColorPicker("Color", selection: Binding(get: { Color(hex: look.color) }, set: { c in edit { $0.color = c.hex } }), supportsOpacity: false)
+                        Text(photo.caption.look == nil ? "All captions look like this." : "Only this caption looks like this.").font(.callout).foregroundStyle(.secondary)
+                    }
                 }
             }
             PlaceSection(document: $document, model: model, id: photo.id)

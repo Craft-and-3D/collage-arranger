@@ -365,14 +365,16 @@ if CommandLine.arguments.count > 2 {
     check(w.problems.isEmpty && !w.collage.photos.isEmpty, "opens the web app's project: \(w.problems)")
     let album = try Collage.open(Data(contentsOf: root.appendingPathComponent("fixtures/web-album.collage")))
     check(album.problems.isEmpty && album.collage.items.contains { $0.text != nil } && album.collage.photos.contains { $0.frames > 1 }, "opens the web app's album: \(album.problems)")
+    let rich = try Collage.open(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[3]))), again = try Collage.open(rich.collage.projectData())
+    check(rich.problems.isEmpty && rich.collage.items[0].text?.parts.count == 6 && again.collage.items.map { $0.text?.parts } == rich.collage.items.map { $0.text?.parts } && again.collage.photos.map(\.caption) == rich.collage.photos.map(\.caption), "rich text round trip")
     let albumPDF = try Renderer.pdf(album.collage, title: "Album")
     check(PDFDocument(data: albumPDF)?.pageCount == album.collage.pageCount, "the album's PDF")
     // COLLAGE_OUT=folder keeps the album's exports, to look at.
     if let out = ProcessInfo.processInfo.environment["COLLAGE_OUT"].map({ URL(fileURLWithPath: $0) }) {
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-        try albumPDF.write(to: out.appendingPathComponent("album.pdf"))
-        _ = try Renderer.write(album.collage, .html, dpi: 100, title: "Album", to: out.appendingPathComponent("album.html"))
-        _ = try Renderer.write(album.collage, .png, dpi: 72, title: "Album", to: out.appendingPathComponent("album.png"))
+        try Renderer.pdf(rich.collage, title: "Album").write(to: out.appendingPathComponent("album.pdf"))
+        _ = try Renderer.write(rich.collage, .html, dpi: 100, title: "Album", to: out.appendingPathComponent("album.html"))
+        _ = try Renderer.write(rich.collage, .png, dpi: 72, title: "Album", to: out.appendingPathComponent("album.png"))
     }
 }
 

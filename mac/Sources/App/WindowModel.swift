@@ -20,6 +20,8 @@ final class WindowModel {
     /// The set arrangements are folded away until they are asked for: for all pages, and for one. (COLLAGE_MORE=1 for screenshots.)
     var moreLayouts = ProcessInfo.processInfo.environment["COLLAGE_MORE"] != nil
     var morePageLayouts = ProcessInfo.processInfo.environment["COLLAGE_MORE"] != nil
+    /// So is how captions look.
+    var captionStyle = ProcessInfo.processInfo.environment["COLLAGE_MORE"] != nil
     /// The alternating layouts as they were when the switch went off.
     var spare: [Alternating] = []
     /// Text being typed; the document changes when the typing pauses, so undo goes by phrases.

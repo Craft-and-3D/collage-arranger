@@ -24,6 +24,7 @@ p["items"][0] = {"type": "text", "fit": "shrink", "fill": "#fde8cf", "blocks": [
     block("h3", "playfair", 18, run("What is inside", True)),
     block("p", "open-sans", 12, run("The lake, the city at night, and the "), run("dunes", True, color="#a8620a"), run(" on the last day.\nPhotos by everyone."))]}
 item["sea.jpg"]["caption"] = {"runs": [run("The sea, "), run("at last", True, color="#146450")], "style": {"font": "caveat", "size": 16, "align": "center", "dir": "auto", "color": "#333333"}}
+item["move.webp"]["frame"] = 1
 ratios = [15000, 10000]
 p["dividers"] = {"3|places:two-rows|2|0|21000|29700|200|600|" + "|".join(map(str, ratios)): {"row1": 30}}
 with zipfile.ZipFile(sys.argv[1], "w") as z:
