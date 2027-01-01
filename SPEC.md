@@ -135,6 +135,8 @@ One that isn't there either counts as 1 em, and is drawn with a system font. A z
 
 **Placing**: in each block lines are 1.3 × its size apart, and the baseline is 0.35 × size below the middle of its line. Before every block but the first there is a space of 0.5 × its size. Lines are aligned left, center or right whatever their direction. With `dir` `auto` every line of a paragraph runs in the direction of the paragraph's first letter.
 
+**Order**: each line is drawn in the order of the Unicode Bidirectional Algorithm (UAX #9), on its own, with the paragraph's direction as its base: times, phone numbers and amounts keep their order in a right-to-left line. Styles don't change the order. `fixtures/text-order.json` has lines to check with.
+
 **Fitting** to a box `w` × `h`. Text never leaves its box. Let `S` be the largest size among the blocks.
 
 - `shrink`: use the largest `s` of `S`, `S − 0.5`, `S − 1`, … that is at least 4 and whose lines fit in `h` (within 0.001 mm), with every block's size times `s / S`. When none fits, use the smallest and cut.

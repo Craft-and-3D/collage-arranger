@@ -359,6 +359,24 @@ for (what, bad) in [
 ] { throwsError("SVG with \(what)") { _ = try PhotoReader.read(Data(bad.utf8), name: "x") } }
 
 throwsError("text as a photo") { _ = try PhotoReader.read(Data("not a photo at all".utf8), name: "x") }
+// The order of a line's characters, in one style and with a style of its own for every other character.
+struct Order: Decodable { struct Line: Decodable { var text: String, rtl: Bool, drawn: String }; var lines: [Line] }
+for c in try JSONDecoder().decode(Order.self, from: Data(contentsOf: root.appendingPathComponent("fixtures/text-order.json"))).lines {
+    let styled = c.text.unicodeScalars.enumerated().map { TextRun(text: String($1), style: TextStyle(bold: $0 % 2 == 1)) }
+    for runs in [[TextRun(text: c.text)], styled] {
+        let line = Fonts.line(TextDraw.Line(runs: runs, x: 0, y: 0, w: 0, rtl: c.rtl, font: "noto-sans", region: .init(c.text), size: 12, part: 0))
+        var places: [(x: Double, at: Int)] = []
+        for run in CTLineGetGlyphRuns(line) as! [CTRun] {
+            let n = CTRunGetGlyphCount(run)
+            var at = [CFIndex](repeating: 0, count: n), points = [CGPoint](repeating: .zero, count: n)
+            CTRunGetStringIndices(run, CFRange(), &at)
+            CTRunGetPositions(run, CFRange(), &points)
+            places += zip(points, at).map { (Double($0.x), $1) }
+        }
+        let drawn = places.sorted { $0.x < $1.x }.map { (c.text as NSString).substring(with: NSRange(location: $0.at, length: 1)) }.joined()
+        check(drawn == c.drawn, "order of \(c.text) \(c.rtl): \(drawn)")
+    }
+}
 // A project saved by the web app, if one is given.
 if CommandLine.arguments.count > 2 {
     let w = try Collage.open(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2])))
@@ -375,9 +393,11 @@ if CommandLine.arguments.count > 2 {
         try Renderer.pdf(rich.collage, title: "Album").write(to: out.appendingPathComponent("album.pdf"))
         _ = try Renderer.write(rich.collage, .html, dpi: 100, title: "Album", to: out.appendingPathComponent("album.html"))
         _ = try Renderer.write(rich.collage, .png, dpi: 72, title: "Album", to: out.appendingPathComponent("album.png"))
-        let words = try Collage.open(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[4]))).collage
-        try Renderer.pdf(words, title: "Languages").write(to: out.appendingPathComponent("languages.pdf"))
-        _ = try Renderer.write(words, .html, dpi: 100, title: "Languages", to: out.appendingPathComponent("languages.html"))
+        for (path, name) in zip(CommandLine.arguments.dropFirst(4), ["languages", "directions"]) {
+            let words = try Collage.open(Data(contentsOf: URL(fileURLWithPath: path))).collage
+            try Renderer.pdf(words, title: name).write(to: out.appendingPathComponent(name + ".pdf"))
+            _ = try Renderer.write(words, .html, dpi: 100, title: name, to: out.appendingPathComponent(name + ".html"))
+        }
     }
 }
 
