@@ -259,6 +259,10 @@ do {
     let im = PhotoReader.scaled(Data("<svg xmlns='http://www.w3.org/2000/svg' width='50mm' height='100mm'><rect width='100%' height='100%' fill='#00ff00'/><rect x='50%' width='50%' height='50%' fill='#0000ff'/></svg>".utf8), side: 200)!
     check((im.width, im.height) == (100, 200) && like(color(im, 0.9, 0.9), [0, 255, 0]) && like(color(im, 0.75, 0.25), [0, 0, 255]) && like(color(im, 0.25, 0.25), [0, 255, 0]), "SVG percentages: \(color(im, 0.9, 0.9))")
 }
+for side in ["1e30", "1e-30"] {
+    let p = try PhotoReader.read(Data("<svg xmlns='http://www.w3.org/2000/svg' width='\(side)' height='\(side)'><rect width='100%' height='100%' fill='#00ff00'/></svg>".utf8), name: "x")
+    check(p.ratio == 1 && (100...10_000).contains(p.width), "SVG of size \(side): \(p.width)")
+}
 for (what, bad) in [
     ("entities", "<!DOCTYPE svg [<!ENTITY a 'b'>]><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/>"), ("no size", "<svg xmlns='http://www.w3.org/2000/svg'/>"), ("cut short", "<svg viewBox='0 0 1 1'><g>"),
     ("a loop", "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'><g id='a'><use href='#a'/></g></svg>"),

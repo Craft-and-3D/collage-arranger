@@ -45,6 +45,9 @@ enum SVG {
         }
         sizePercents(root, box.count == 4 ? (box[2], box[3]) : size)
         if box.count != 4 { set("viewBox", "0 0 \(size.0) \(size.1)") }
+        // An absurd size says nothing about a drawing, only its shape does: keep to what fits in an Int and a picture.
+        let long = max(size.0, size.1), k = min(max(long, 100), 10_000) / long
+        size = (size.0 * k, size.1 * k)
         set("width", String(size.0))
         set("height", String(size.1))
         return (size.0, size.1, doc.xmlData)

@@ -42,6 +42,8 @@ struct CollageWindow: View {
             .onChange(of: document.collage) { _, new in
                 model.loadThumbs(new.photos)
                 model.page = min(model.page, new.pageCount - 1)
+                // Undo can take the layout away, and more photos can bring a sheet that uses it.
+                if let t = model.turn, t >= new.settings.layouts.count || (0..<new.pageCount).contains(where: { $0 % new.settings.layouts.count == t && new.settings.own[$0] == nil }) { model.turn = nil }
                 if let id = model.selection, new[id] == nil { model.selection = nil; model.cropping = nil }
             }
             .onChange(of: model.page) { model.turn = nil }
