@@ -23,9 +23,11 @@ enum WebPage {
     /// A file's family in CSS. Its weight and slant are apart.
     private static func family(_ file: String) -> String { file.split(separator: "-")[0] + "-c" }
     /// The font, what stands in for a Mac font, and where missing characters come from.
-    private static func families(_ id: String) -> String {
-        let f = FontInfo.named(id)!, own = family(f.file + "-"), other = family(FontInfo.named(f.fallback)!.file + "-")
-        return ((f.like == nil ? [] : ["'\(f.name)'"]) + [own] + (other == own ? [] : [other]) + ["sans-serif"]).joined(separator: ",")
+    private static func families(_ l: TextDraw.Line) -> String {
+        let f = FontInfo.named(l.font)!
+        var out = (f.like == nil ? [] : ["'\(f.name)'"])
+        for file in [f.file, FontInfo.named(f.fallback)!.file] + l.text.unicodeScalars.flatMap({ FontInfo.scripts(for: $0, l.region) }).map(\.info.file) where !out.contains(family(file + "-")) { out.append(family(file + "-")) }
+        return (out + ["sans-serif"]).joined(separator: ",")
     }
     private static func look(_ s: TextStyle) -> String { (s.bold ? "font-weight:700;" : "") + (s.italic ? "font-style:italic;" : "") + "fill:\(s.color)" }
     /// The lines of one block, as text in an SVG the size of the whole box.
@@ -33,7 +35,7 @@ enum WebPage {
         let all = lines.filter { !$0.runs.isEmpty }.map { l in
             // With a right-to-left direction, x is the line's right end.
             let only = l.runs.count == 1 ? l.runs[0] : nil
-            return "<text x=\"\(n((l.rtl ? l.x + l.w : l.x) - t.box.x))\" y=\"\(n(l.y - t.box.y))\"\(l.rtl ? " direction=\"rtl\"" : "") style=\"font-size:\(n(l.size * TextSetter.point))px;font-family:\(families(l.font))\(only.map { ";" + look($0.style) } ?? "")\">"
+            return "<text x=\"\(n((l.rtl ? l.x + l.w : l.x) - t.box.x))\" y=\"\(n(l.y - t.box.y))\"\(l.rtl ? " direction=\"rtl\"" : "") style=\"font-size:\(n(l.size * TextSetter.point))px;font-family:\(families(l))\(only.map { ";" + look($0.style) } ?? "")\">"
                 + (only.map { escape($0.text) } ?? l.runs.map { "<tspan style=\"\(look($0.style))\">\(escape($0.text))</tspan>" }.joined()) + "</text>"
         }
         return "<svg viewBox=\"0 0 \(n(t.box.w)) \(n(t.box.h))\">\(all.joined(separator: "\n"))</svg>"
@@ -105,15 +107,15 @@ enum WebPage {
 
     static func make(_ c: Collage, title: String, dpi: Int, step: Renderer.Step = { _ in }) throws -> Data {
         let size = c.settings.pageSize, w = n(size.w), h = n(size.h)
-        var body = Data(), count = 0, files: Set<String> = []
+        var body = Data(), count = 0, files: [String: Set<Unicode.Scalar>] = [:]
         for page in 0..<c.pageCount {
             try step(page)
             let plan = c.plan(page), placed = c.placed(page, plan: plan, setter: Fonts.setter)
-            for l in placed.compactMap(\.text).flatMap(\.lines) { for r in l.runs { files.formUnion(Fonts.files(l.font, r)) } }
+            for l in placed.compactMap(\.text).flatMap(\.lines) { files.merge(Fonts.files(l)) { $0.union($1) } }
             body.append(contentsOf: try sheet(c, page: page, count: &count, dpi: dpi, plan: plan, placed: placed).utf8)
         }
-        let faces = files.sorted().map { f in
-            "@font-face{font-family:\(family(f));font-weight:\(f.contains("-Bold") ? 700 : 400);font-style:\(f.hasSuffix("Italic") ? "italic" : "normal");src:url(\(dataURL("font/ttf", Fonts.data(f))))}"
+        let faces = files.sorted { $0.key < $1.key }.map { f, used in
+            "@font-face{font-family:\(family(f));font-weight:\(f.contains("-Bold") ? 700 : 400);font-style:\(f.hasSuffix("Italic") ? "italic" : "normal");src:url(\(dataURL("font/ttf", Fonts.data(f, for: used))))}"
         }
         let css = faces.joined() + """
         body{margin:0;padding:4vmin;background:#e9e9e9;display:grid;gap:4vmin;justify-items:center}
@@ -121,7 +123,7 @@ enum WebPage {
         .sheet{--mm:calc(100cqw/\(w));box-sizing:border-box;width:100%;height:100%;position:relative;display:grid}
         .strip,figure{display:grid}.sheet *{min-width:0;min-height:0}.sheet div,figure,figcaption{position:relative;overflow:hidden;margin:0}
         img{position:absolute;display:block;max-width:none}
-        svg{position:absolute;left:0;bottom:0;display:block;width:100%;font-kerning:none;font-variant-ligatures:none;white-space:pre}
+        svg{position:absolute;left:0;bottom:0;display:block;width:100%;font-kerning:none;font-variant-ligatures:no-common-ligatures;white-space:pre}
         .text>*{position:absolute;inset:0;margin:0;font-weight:400;pointer-events:none}.text svg{height:100%}.text text{pointer-events:auto}
         .lanes>*{position:absolute!important;left:var(--x);top:var(--y);width:var(--w)}
         @supports (display:grid-lanes){.lanes{display:grid-lanes;grid-template-columns:var(--lanes);align-content:start}.lanes>*{position:relative!important;left:auto;top:auto;width:auto;grid-column:var(--lane)}}

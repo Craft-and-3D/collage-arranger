@@ -15,14 +15,14 @@ for name, words in {"sized.svg": "The sun", "city-exif.jpg": "The city at night,
 item["dunes.jpg"].update(zoom=1.6, x=.3, y=.7)
 def run(text, bold=False, italic=False, color=None): return {"text": text, **({"bold": True} if bold else {}), **({"italic": True} if italic else {}), **({"color": color} if color else {})}
 def block(kind, font, size, *runs, align="left", color="#333333"): return {"kind": kind, "font": font, "size": size, "align": align, "dir": "auto", "color": color, "runs": list(runs)}
-p["captions"] = {"font": "open-sans", "size": 9, "align": "center", "dir": "auto", "color": "#333333"}
+p["captions"] = {"font": "noto-sans", "size": 9, "align": "center", "dir": "auto", "color": "#333333"}
 p["items"][0] = {"type": "text", "fit": "shrink", "fill": "#fde8cf", "blocks": [
     block("h1", "amatic-sc", 84, run("Summer by the sea", True), align="center", color="#8a3b12"),
     block("p", "eb-garamond", 20, run("Two weeks, "), run("three", italic=True), run(" towns and one "), run("very", True, True, "#b3261e"), run(" old car."), align="center"),
     block("h2", "rubik", 24, run("קיץ בים", True), align="right", color="#146450"),
     block("p", "frank-ruhl-libre", 16, run("שבועיים, שלוש ערים ומכונית "), run("אחת", True), run(" ישנה מאוד."), align="right"),
     block("h3", "playfair", 18, run("What is inside", True)),
-    block("p", "open-sans", 12, run("The lake, the city at night, and the "), run("dunes", True, color="#a8620a"), run(" on the last day.\nPhotos by everyone."))]}
+    block("p", "noto-sans", 12, run("The lake, the city at night, and the "), run("dunes", True, color="#a8620a"), run(" on the last day.\nPhotos by everyone."))]}
 item["sea.jpg"]["caption"] = {"runs": [run("The sea, "), run("at last", True, color="#146450")], "style": {"font": "caveat", "size": 16, "align": "center", "dir": "auto", "color": "#333333"}}
 item["move.webp"]["frame"] = 1
 ratios = [15000, 10000]

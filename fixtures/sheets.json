@@ -4297,7 +4297,7 @@
    "blocks": [
     {
      "kind": "p",
-     "font": "open-sans",
+     "font": "noto-sans",
      "size": 20,
      "align": "center",
      "dir": "auto",
@@ -4319,9 +4319,9 @@
      "block": 0,
      "text": "One",
      "rtl": false,
-     "x": 43.1115,
+     "x": 43.075,
      "y": 38.7111,
-     "w": 13.7769
+     "w": 13.8501
     },
     {
      "block": 0,
@@ -4329,15 +4329,15 @@
      "rtl": false,
      "x": 50.0,
      "y": 47.8833,
-     "w": 0
+     "w": 0.0
     },
     {
      "block": 0,
      "text": "Two three",
      "rtl": false,
-     "x": 33.4601,
+     "x": 33.3242,
      "y": 57.0556,
-     "w": 33.0798
+     "w": 33.3516
     },
     {
      "block": 0,
@@ -4345,7 +4345,7 @@
      "rtl": false,
      "x": 50.0,
      "y": 66.2278,
-     "w": 0
+     "w": 0.0
     }
    ]
   },
@@ -4487,7 +4487,7 @@
    "blocks": [
     {
      "kind": "p",
-     "font": "open-sans",
+     "font": "noto-sans",
      "size": 20,
      "align": "center",
      "dir": "auto",
@@ -4509,9 +4509,9 @@
      "block": 0,
      "text": "Hi 😀",
      "rtl": false,
-     "x": 3.0642,
+     "x": 3.0308,
      "y": 22.8833,
-     "w": 15.8716
+     "w": 15.9385
     },
     {
      "block": 0,
@@ -4524,11 +4524,1223 @@
    ]
   },
   {
+   "name": "Arabic",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "صباح هادئ عند البحيرة، قبل أن يستيقظ أحد. التقطنا 24 صورة"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "صباح هادئ عند",
+     "rtl": true,
+     "x": 7.57,
+     "y": 30.9689,
+     "w": 34.8601
+    },
+    {
+     "block": 0,
+     "text": "البحيرة، قبل أن",
+     "rtl": true,
+     "x": 8.236,
+     "y": 38.3067,
+     "w": 33.528
+    },
+    {
+     "block": 0,
+     "text": "يستيقظ أحد. التقطنا",
+     "rtl": true,
+     "x": 2.2106,
+     "y": 45.6444,
+     "w": 45.5789
+    },
+    {
+     "block": 0,
+     "text": "24 صورة",
+     "rtl": true,
+     "x": 14.9783,
+     "y": 52.9822,
+     "w": 20.0434
+    }
+   ]
+  },
+  {
+   "name": "Persian",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "می‌خواهم به خانه بروم"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "می‌خواهم به خانه بروم",
+     "rtl": true,
+     "x": 1.1184,
+     "y": 41.9756,
+     "w": 47.7633
+    }
+   ]
+  },
+  {
+   "name": "Hindi",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "झील के किनारे एक शांत सुबह, सबके जागने से पहले। क्षत्रिय"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "झील के किनारे एक शांत",
+     "rtl": false,
+     "x": 0.7825,
+     "y": 34.6378,
+     "w": 48.435
+    },
+    {
+     "block": 0,
+     "text": "सुबह, सबके जागने से",
+     "rtl": false,
+     "x": 3.4495,
+     "y": 41.9756,
+     "w": 43.101
+    },
+    {
+     "block": 0,
+     "text": "पहले। क्षत्रिय",
+     "rtl": false,
+     "x": 12.2323,
+     "y": 49.3133,
+     "w": 25.5355
+    }
+   ]
+  },
+  {
+   "name": "Japanese",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "湖のそばの静かな朝。「コーヒー」をいれて、"
+      },
+      {
+       "text": "霧が晴れるのを見ていました。2026年の夏",
+       "color": "#c03020"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "湖のそばの静かな",
+     "rtl": false,
+     "x": 2.4222,
+     "y": 27.3,
+     "w": 45.1556
+    },
+    {
+     "block": 0,
+     "text": "朝。「コーヒー」",
+     "rtl": false,
+     "x": 2.4222,
+     "y": 34.6378,
+     "w": 45.1556
+    },
+    {
+     "block": 0,
+     "text": "をいれて、霧が晴",
+     "rtl": false,
+     "x": 2.4222,
+     "y": 41.9756,
+     "w": 45.1556
+    },
+    {
+     "block": 0,
+     "text": "れるのを見ていま",
+     "rtl": false,
+     "x": 2.4222,
+     "y": 49.3133,
+     "w": 45.1556
+    },
+    {
+     "block": 0,
+     "text": "した。2026年の夏",
+     "rtl": false,
+     "x": 1.6094,
+     "y": 56.6511,
+     "w": 46.7812
+    }
+   ]
+  },
+  {
+   "name": "Simplified Chinese",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "湖边安静的早晨，我们煮了咖啡，看着雾慢慢散去（真美）。Summer 2026"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "湖边安静的早晨，",
+     "rtl": false,
+     "x": 2.4222,
+     "y": 27.3,
+     "w": 45.1556
+    },
+    {
+     "block": 0,
+     "text": "我们煮了咖啡，看",
+     "rtl": false,
+     "x": 2.4222,
+     "y": 34.6378,
+     "w": 45.1556
+    },
+    {
+     "block": 0,
+     "text": "着雾慢慢散去（真",
+     "rtl": false,
+     "x": 2.4222,
+     "y": 41.9756,
+     "w": 45.1556
+    },
+    {
+     "block": 0,
+     "text": "美）。Summer",
+     "rtl": false,
+     "x": 5.2049,
+     "y": 49.3133,
+     "w": 39.5901
+    },
+    {
+     "block": 0,
+     "text": "2026",
+     "rtl": false,
+     "x": 18.5428,
+     "y": 56.6511,
+     "w": 12.9145
+    }
+   ]
+  },
+  {
+   "name": "Traditional Chinese",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "湖邊安靜的早晨，我們煮了咖啡，看著霧慢慢散去。"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "湖邊安靜的早晨，",
+     "rtl": false,
+     "x": 2.4222,
+     "y": 34.6378,
+     "w": 45.1556
+    },
+    {
+     "block": 0,
+     "text": "我們煮了咖啡，看",
+     "rtl": false,
+     "x": 2.4222,
+     "y": 41.9756,
+     "w": 45.1556
+    },
+    {
+     "block": 0,
+     "text": "著霧慢慢散去。",
+     "rtl": false,
+     "x": 5.2444,
+     "y": 49.3133,
+     "w": 39.5111
+    }
+   ]
+  },
+  {
+   "name": "Korean",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "호숫가의 조용한 아침, 커피를 끓이고 안개가 걷히는 것을 보았다"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "호숫가의 조용한",
+     "rtl": false,
+     "x": 6.0911,
+     "y": 30.9689,
+     "w": 37.8178
+    },
+    {
+     "block": 0,
+     "text": "아침, 커피를 끓이고",
+     "rtl": false,
+     "x": 2.0045,
+     "y": 38.3067,
+     "w": 45.9909
+    },
+    {
+     "block": 0,
+     "text": "안개가 걷히는 것을",
+     "rtl": false,
+     "x": 2.7609,
+     "y": 45.6444,
+     "w": 44.4782
+    },
+    {
+     "block": 0,
+     "text": "보았다",
+     "rtl": false,
+     "x": 17.2107,
+     "y": 52.9822,
+     "w": 15.5787
+    }
+   ]
+  },
+  {
+   "name": "Thai",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "เช้าอันเงียบสงบริมทะเลสาบ ก่อนที่ใครจะตื่นนอน น้ำใส"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "เช้าอันเงียบสงบริมทะ",
+     "rtl": false,
+     "x": 1.7731,
+     "y": 34.6378,
+     "w": 46.4538
+    },
+    {
+     "block": 0,
+     "text": "เลสาบ ก่อนที่ใครจะตื่น",
+     "rtl": false,
+     "x": 0.6894,
+     "y": 41.9756,
+     "w": 48.6212
+    },
+    {
+     "block": 0,
+     "text": "นอน น้ำใส",
+     "rtl": false,
+     "x": 13.8804,
+     "y": 49.3133,
+     "w": 22.2391
+    }
+   ]
+  },
+  {
+   "name": "Bengali",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "হ্রদের ধারে শান্ত সকাল, কফি আর কুয়াশা"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "হ্রদের ধারে শান্ত",
+     "rtl": false,
+     "x": 7.5982,
+     "y": 34.6378,
+     "w": 34.8036
+    },
+    {
+     "block": 0,
+     "text": "সকাল, কফি আর",
+     "rtl": false,
+     "x": 5.5944,
+     "y": 41.9756,
+     "w": 38.8112
+    },
+    {
+     "block": 0,
+     "text": "কুয়াশা",
+     "rtl": false,
+     "x": 17.5324,
+     "y": 49.3133,
+     "w": 14.9352
+    }
+   ]
+  },
+  {
+   "name": "Tamil",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "ஏரிக்கரையில் அமைதியான காலை, கொஞ்சம் காபி"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "ஏரிக்கரையில்",
+     "rtl": false,
+     "x": 4.141,
+     "y": 30.9689,
+     "w": 41.7181
+    },
+    {
+     "block": 0,
+     "text": "அமைதியான",
+     "rtl": false,
+     "x": 5.1541,
+     "y": 38.3067,
+     "w": 39.6917
+    },
+    {
+     "block": 0,
+     "text": "காலை,",
+     "rtl": false,
+     "x": 14.0639,
+     "y": 45.6444,
+     "w": 21.8722
+    },
+    {
+     "block": 0,
+     "text": "கொஞ்சம் காபி",
+     "rtl": false,
+     "x": 2.7242,
+     "y": 52.9822,
+     "w": 44.5516
+    }
+   ]
+  },
+  {
+   "name": "Telugu",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "సరస్సు దగ్గర ప్రశాంతమైన ఉదయం"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "సరస్సు దగ్గర",
+     "rtl": false,
+     "x": 11.3207,
+     "y": 38.3067,
+     "w": 27.3586
+    },
+    {
+     "block": 0,
+     "text": "ప్రశాంతమైన ఉదయం",
+     "rtl": false,
+     "x": 1.9029,
+     "y": 45.6444,
+     "w": 46.1941
+    }
+   ]
+  },
+  {
+   "name": "Kannada",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "ಸರೋವರದ ಬಳಿ ಶಾಂತ ಬೆಳಿಗ್ಗೆ"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "ಸರೋವರದ ಬಳಿ",
+     "rtl": false,
+     "x": 6.6443,
+     "y": 38.3067,
+     "w": 36.7115
+    },
+    {
+     "block": 0,
+     "text": "ಶಾಂತ ಬೆಳಿಗ್ಗೆ",
+     "rtl": false,
+     "x": 11.7356,
+     "y": 45.6444,
+     "w": 26.5289
+    }
+   ]
+  },
+  {
+   "name": "Malayalam",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "തടാകക്കരയിലെ ശാന്തമായ പ്രഭാതം"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "തടാകക്കരയിലെ",
+     "rtl": false,
+     "x": 1.8634,
+     "y": 34.6378,
+     "w": 46.2732
+    },
+    {
+     "block": 0,
+     "text": "ശാന്തമായ",
+     "rtl": false,
+     "x": 10.491,
+     "y": 41.9756,
+     "w": 29.0181
+    },
+    {
+     "block": 0,
+     "text": "പ്രഭാതം",
+     "rtl": false,
+     "x": 14.3743,
+     "y": 49.3133,
+     "w": 21.2513
+    }
+   ]
+  },
+  {
+   "name": "Gujarati",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "તળાવ કિનારે શાંત સવાર"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "તળાવ કિનારે શાંત સવાર",
+     "rtl": false,
+     "x": 1.045,
+     "y": 41.9756,
+     "w": 47.91
+    }
+   ]
+  },
+  {
+   "name": "Gurmukhi",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "ਝੀਲ ਦੇ ਕੰਢੇ ਸ਼ਾਂਤ ਸਵੇਰ"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "ਝੀਲ ਦੇ ਕੰਢੇ ਸ਼ਾਂਤ ਸਵੇਰ",
+     "rtl": false,
+     "x": 3.6245,
+     "y": 41.9756,
+     "w": 42.751
+    }
+   ]
+  },
+  {
+   "name": "Odia",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "ହ୍ରଦ କୂଳରେ ଶାନ୍ତ ସକାଳ"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "ହ୍ରଦ କୂଳରେ ଶାନ୍ତ",
+     "rtl": false,
+     "x": 6.9547,
+     "y": 38.3067,
+     "w": 36.0906
+    },
+    {
+     "block": 0,
+     "text": "ସକାଳ",
+     "rtl": false,
+     "x": 18.1589,
+     "y": 45.6444,
+     "w": 13.6821
+    }
+   ]
+  },
+  {
+   "name": "Sinhala",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "වැව අසල සන්සුන් උදෑසනක්"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "වැව අසල සන්සුන්",
+     "rtl": false,
+     "x": 1.2623,
+     "y": 38.3067,
+     "w": 47.4754
+    },
+    {
+     "block": 0,
+     "text": "උදෑසනක්",
+     "rtl": false,
+     "x": 12.6641,
+     "y": 45.6444,
+     "w": 24.6719
+    }
+   ]
+  },
+  {
+   "name": "Lao",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "ຕອນເຊົ້າທີ່ງຽບສະຫງົບຢູ່ແຄມທະເລສາບ"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "ຕອນເຊົ້າທີ່ງຽບສະຫງົບຢູ່",
+     "rtl": false,
+     "x": 0.3959,
+     "y": 38.3067,
+     "w": 49.2083
+    },
+    {
+     "block": 0,
+     "text": "ແຄມທະເລສາບ",
+     "rtl": false,
+     "x": 9.983,
+     "y": 45.6444,
+     "w": 30.0341
+    }
+   ]
+  },
+  {
+   "name": "Khmer",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "ព្រឹកដ៏ស្ងប់ស្ងាត់នៅក្បែរបឹង"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "ព្រឹកដ៏ស្ងប់ស្ងាត់នៅក្បែរ",
+     "rtl": false,
+     "x": 1.505,
+     "y": 38.3067,
+     "w": 46.99
+    },
+    {
+     "block": 0,
+     "text": "បឹង",
+     "rtl": false,
+     "x": 21.4158,
+     "y": 45.6444,
+     "w": 7.1684
+    }
+   ]
+  },
+  {
+   "name": "Burmese",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "ကန်ဘေးက တိတ်ဆိတ်တဲ့ မနက်ခင်း"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "ကန်ဘေးက တိတ်",
+     "rtl": false,
+     "x": 4.076,
+     "y": 38.3067,
+     "w": 41.8479
+    },
+    {
+     "block": 0,
+     "text": "ဆိတ်တဲ့ မနက်ခင်း",
+     "rtl": false,
+     "x": 3.3338,
+     "y": 45.6444,
+     "w": 43.3324
+    }
+   ]
+  },
+  {
+   "name": "Armenian, Georgian and Amharic",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 16,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "Հանգիստ առավոտ მშვიდი დილა ጸጥ ያለ ጠዋት"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 50,
+   "height": 80,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "Հանգիստ",
+     "rtl": false,
+     "x": 11.2896,
+     "y": 34.6378,
+     "w": 27.4207
+    },
+    {
+     "block": 0,
+     "text": "առավոտ მშვიდი",
+     "rtl": false,
+     "x": 0.5454,
+     "y": 41.9756,
+     "w": 48.9091
+    },
+    {
+     "block": 0,
+     "text": "დილა ጸጥ ያለ ጠዋት",
+     "rtl": false,
+     "x": 0.3197,
+     "y": 49.3133,
+     "w": 49.3607
+    }
+   ]
+  },
+  {
+   "name": "Arabic in a serif, bold, with English",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "eb-garamond",
+     "size": 18,
+     "align": "right",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "رحلتنا",
+       "bold": true
+      },
+      {
+       "text": " (Haifa) في 2026 و ٢٠٢٧"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 60,
+   "height": 40,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "رحلتنا (Haifa) في 2026",
+     "rtl": true,
+     "x": 2.869,
+     "y": 18.095,
+     "w": 57.131
+    },
+    {
+     "block": 0,
+     "text": "و ٢٠٢٧",
+     "rtl": true,
+     "x": 41.3628,
+     "y": 26.35,
+     "w": 18.6372
+    }
+   ]
+  },
+  {
+   "name": "joined words wider than the box",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 40,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "فسيكفيكهمالله"
+      }
+     ]
+    },
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 40,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "राष्ट्रीयकरणक्षत्रिय"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 40,
+   "height": 200,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "فسيك",
+     "rtl": true,
+     "x": 1.712,
+     "y": 55.55,
+     "w": 36.576
+    },
+    {
+     "block": 0,
+     "text": "فيكهما",
+     "rtl": true,
+     "x": 0.9218,
+     "y": 73.8944,
+     "w": 38.1564
+    },
+    {
+     "block": 0,
+     "text": "لله",
+     "rtl": true,
+     "x": 12.6199,
+     "y": 92.2389,
+     "w": 14.7602
+    },
+    {
+     "block": 1,
+     "text": "राष्ट्रीय",
+     "rtl": false,
+     "x": 5.2468,
+     "y": 117.6389,
+     "w": 29.5063
+    },
+    {
+     "block": 1,
+     "text": "करणक्ष",
+     "rtl": false,
+     "x": 1.5356,
+     "y": 135.9833,
+     "w": 36.9288
+    },
+    {
+     "block": 1,
+     "text": "त्रिय",
+     "rtl": false,
+     "x": 10.1857,
+     "y": 154.3278,
+     "w": 19.6286
+    }
+   ]
+  },
+  {
+   "name": "a short text shows its region",
+   "blocks": [
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 18,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "直"
+      }
+     ]
+    },
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 18,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "直す"
+      }
+     ]
+    },
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 18,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "直們"
+      }
+     ]
+    },
+    {
+     "kind": "p",
+     "font": "noto-sans",
+     "size": 18,
+     "align": "center",
+     "dir": "auto",
+     "color": "#333333",
+     "runs": [
+      {
+       "text": "直 한"
+      }
+     ]
+    }
+   ],
+   "fit": "shrink",
+   "width": 60,
+   "height": 60,
+   "scale": 1.0,
+   "cut": false,
+   "lines": [
+    {
+     "block": 0,
+     "text": "直",
+     "rtl": false,
+     "x": 26.825,
+     "y": 15.0775,
+     "w": 6.35
+    },
+    {
+     "block": 1,
+     "text": "直す",
+     "rtl": false,
+     "x": 23.65,
+     "y": 26.5075,
+     "w": 12.7
+    },
+    {
+     "block": 2,
+     "text": "直們",
+     "rtl": false,
+     "x": 23.65,
+     "y": 37.9375,
+     "w": 12.7
+    },
+    {
+     "block": 3,
+     "text": "直 한",
+     "rtl": false,
+     "x": 23.0785,
+     "y": 49.3675,
+     "w": 13.843
+    }
+   ]
+  },
+  {
    "name": "nothing",
    "blocks": [
     {
      "kind": "p",
-     "font": "open-sans",
+     "font": "noto-sans",
      "size": 18,
      "align": "center",
      "dir": "auto",
@@ -4548,7 +5760,7 @@
      "rtl": false,
      "x": 25.0,
      "y": 27.2225,
-     "w": 0
+     "w": 0.0
     }
    ]
   },
@@ -4711,17 +5923,17 @@
      "block": 0,
      "text": "Haifa, חיפה,",
      "rtl": false,
-     "x": 9.7076,
+     "x": 9.4154,
      "y": 18.9933,
-     "w": 40.5847
+     "w": 41.1692
     },
     {
      "block": 0,
      "text": "Χάιφα",
      "rtl": false,
-     "x": 18.8517,
+     "x": 18.7217,
      "y": 28.1656,
-     "w": 22.2967
+     "w": 22.5566
     },
     {
      "block": 1,
@@ -4746,7 +5958,7 @@
    "blocks": [
     {
      "kind": "p",
-     "font": "open-sans",
+     "font": "noto-sans",
      "size": 14,
      "align": "right",
      "dir": "rtl",
@@ -4759,7 +5971,7 @@
     },
     {
      "kind": "p",
-     "font": "open-sans",
+     "font": "noto-sans",
      "size": 14,
      "align": "left",
      "dir": "ltr",
@@ -4772,7 +5984,7 @@
     },
     {
      "kind": "p",
-     "font": "open-sans",
+     "font": "noto-sans",
      "size": 14,
      "align": "center",
      "dir": "auto",
@@ -4794,9 +6006,9 @@
      "block": 0,
      "text": "Trip to חיפה",
      "rtl": true,
-     "x": 53.3739,
+     "x": 52.7719,
      "y": 19.6283,
-     "w": 26.6261
+     "w": 27.2281
     },
     {
      "block": 1,
@@ -4804,23 +6016,23 @@
      "rtl": false,
      "x": 0.0,
      "y": 28.5183,
-     "w": 32.409
+     "w": 33.0362
     },
     {
      "block": 2,
      "text": "2026 חיפה",
      "rtl": true,
-     "x": 28.5499,
+     "x": 28.3121,
      "y": 37.4083,
-     "w": 22.9002
+     "w": 23.3758
     },
     {
      "block": 2,
      "text": "Haifa 2026",
      "rtl": false,
-     "x": 27.6914,
+     "x": 27.6207,
      "y": 43.8289,
-     "w": 24.6173
+     "w": 24.7586
     }
    ]
   },
@@ -5225,7 +6437,7 @@
     ""
    ],
    "style": {
-    "font": "open-sans",
+    "font": "noto-sans",
     "size": 9,
     "align": "center",
     "dir": "auto",
@@ -5253,9 +6465,9 @@
         "block": 0,
         "text": "Short",
         "rtl": false,
-        "x": 28.3196,
+        "x": 28.2916,
         "y": 3.175,
-        "w": 8.0274
+        "w": 8.0835
        }
       ]
      }
@@ -5279,27 +6491,27 @@
       "lines": [
        {
         "block": 0,
-        "text": "A quiet morning by the lake, before anyone",
+        "text": "A quiet morning by the lake, before",
         "rtl": false,
-        "x": 0.3771,
+        "x": 5.9253,
         "y": 3.175,
-        "w": 63.9124
+        "w": 52.8161
        },
        {
         "block": 0,
-        "text": "else was awake. We made coffee and",
+        "text": "anyone else was awake. We made coffee",
         "rtl": false,
-        "x": 4.9482,
+        "x": 2.0581,
         "y": 7.3025,
-        "w": 54.7703
+        "w": 60.5504
        },
        {
         "block": 0,
-        "text": "watched the fog lift.",
+        "text": "and watched the fog lift.",
         "rtl": false,
-        "x": 17.721,
+        "x": 14.212,
         "y": 11.43,
-        "w": 29.2246
+        "w": 36.2426
        }
       ]
      }
@@ -5333,9 +6545,9 @@
         "block": 0,
         "text": "Alone in this row",
         "rtl": false,
-        "x": 19.9666,
+        "x": 19.8556,
         "y": 3.175,
-        "w": 24.7334
+        "w": 24.9555
        }
       ]
      }
@@ -5717,7 +6929,7 @@
     }
    ],
    "style": {
-    "font": "open-sans",
+    "font": "noto-sans",
     "size": 9,
     "align": "center",
     "dir": "auto",
@@ -5745,9 +6957,9 @@
         "block": 0,
         "text": "The lake",
         "rtl": false,
-        "x": 42.4826,
+        "x": 42.4722,
         "y": 3.175,
-        "w": 13.0349
+        "w": 13.0556
        }
       ]
      }
@@ -5809,17 +7021,17 @@
         "block": 0,
         "text": "Two",
         "rtl": false,
-        "x": 45.9405,
+        "x": 45.9091,
         "y": 3.175,
-        "w": 6.119
+        "w": 6.1817
        },
        {
         "block": 0,
         "text": "lines",
         "rtl": false,
-        "x": 45.577,
+        "x": 45.544,
         "y": 7.3025,
-        "w": 6.8461
+        "w": 6.912
        }
       ]
      }

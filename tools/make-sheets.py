@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Writes fixtures/sheets.json and fixtures/projects.json from SPEC.md. Independent of both apps: never copy their output here.
-Needs fontTools (pip install fonttools)."""
-import json, math, os
+Needs fontTools and HarfBuzz (pip install fonttools uharfbuzz)."""
+import json, math, os, unicodedata
+import uharfbuzz as hb
 from fontTools.ttLib import TTFont
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 PLACES = {p["id"]: p["areas"] for p in json.load(open(f"{ROOT}/layouts.json"))}
@@ -80,45 +81,96 @@ def key(l, page, w, h, gap, m, rs):
 # --- §5 ---
 J = json.load(open(f"{ROOT}/fonts.json")); FONTS = {f["id"]: f for f in J["fonts"]}
 for m in J["mac"]: FONTS[m["id"]] = FONTS[m["like"]]
-files = {}
-def face(font, bold, italic):
+for s in J["scripts"]: FONTS[s["id"]] = {**s, "italics": False}
+files, shapers = {}, {}
+def file(font, bold, italic):
     f = FONTS[font]; italic = italic and f["italics"]
-    name = f["file"] + ("-BoldItalic" if bold and italic else "-Bold" if bold else "-Italic" if italic else "-Regular")
+    return f["file"] + ("-BoldItalic" if bold and italic else "-Bold" if bold else "-Italic" if italic else "-Regular")
+def face(font, bold, italic):
+    name = file(font, bold, italic)
     if name not in files:
         t = TTFont(f"{ROOT}/fonts/{name}.ttf"); files[name] = (t.getBestCmap(), t["hmtx"], t["head"].unitsPerEm)
     return files[name]
-def em(font, bold, italic, ch):
-    for f in (font, J["fallback"][FONTS[font]["group"]]):
-        cmap, hmtx, units = face(f, bold, italic)
-        if ord(ch) in cmap: return hmtx[cmap[ord(ch)]][0] / units
-    return 1
+def region(text):
+    has = lambda a, b: any(a <= ord(c) <= b for c in text)
+    return "JP" if has(0x3040, 0x30ff) else "KR" if has(0xac00, 0xd7a3) else "TC" if any(c in J["traditional"] for c in text) else "SC"
+def source(font, bold, italic, ch, where):
+    """The font a character comes from."""
+    def order(s): return not s["region"] or s["region"] != where, ["", "SC", "TC", "JP", "KR"].index(s["region"])
+    near = [s["id"] for s in sorted(J["scripts"], key=order) if any(a <= ord(ch) <= b for a, b in s["covers"])]
+    return next((f for f in (font, J["fallback"][FONTS[font]["group"]], *near) if ord(ch) in face(f, bold, italic)[0]), None)
+def shaped(font, bold, text):
+    """What HarfBuzz makes of it, in ems."""
+    name = file(font, bold, False)
+    if name not in shapers: shapers[name] = hb.Font(hb.Face(hb.Blob.from_file_path(f"{ROOT}/fonts/{name}.ttf")))
+    buf = hb.Buffer(); buf.add_str(text); buf.guess_segment_properties()
+    hb.shape(shapers[name], buf, {"kern": False, "liga": False, "clig": False})
+    return sum(p.x_advance for p in buf.glyph_positions) / shapers[name].face.upem
+mark = lambda c: unicodedata.category(c)[0] == "M" or c in "\u200c\u200d"
+def goes_on(a, b, after):
+    """True when b is in the cluster of a, the character before it."""
+    return mark(b) or after == "\u103a" or b in "\u0e33\u0eb3" or ord(a) in (0x94d, 0x9cd, 0xa4d, 0xacd, 0xb4d, 0xbcd, 0xc4d, 0xccd, 0xd4d, 0xdca, 0x1039, 0x17d2) or 0xe40 <= ord(a) <= 0xe44 or 0xec0 <= ord(a) <= 0xec4
+wide = lambda c: any(a <= ord(c) <= b for a, b in [(0x2e80, 0x2fdf), (0x3000, 0x30ff), (0x3105, 0x312f), (0x31a0, 0x9fff), (0xf900, 0xfaff), (0xfe30, 0xfe4f), (0xff00, 0xffef)])
+NO_START = "、。，．・：；？！）］｝〕〉》」』】〙〗〟ー々ゝゞヽヾぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ…‥,.:;!?)]}”’%ๆฯໆຯ၊။។៕"
+NO_END = "（［｛〔〈《「『【〘〖〝([{“‘"
+class Char:
+    def __init__(s, c, font, bold, italic, where, before):
+        s.c, s.look, s.goes_on = c, (bold, italic), False
+        s.font = source(font, bold, italic, c, where)
+        if c in "\u200c\u200d" and before and before.shaping: s.font = before.font
+        s.shaping = FONTS[s.font].get("shaping", "") if s.font and unicodedata.category(c) != "Nd" else ""
+        cmap, hmtx, units = face(s.font or font, bold, italic)
+        s.w = hmtx[cmap[ord(c)]][0] / units if s.font and ord(c) in cmap else 1
+def same_stretch(a, b): return a.shaping and a.shaping == b.shaping and a.font == b.font and a.look == b.look and (a.shaping == "word" or b.goes_on)
+def ems(chars):
+    out, i = 0, 0
+    while i < len(chars):
+        j = i + 1
+        while j < len(chars) and same_stretch(chars[j-1], chars[j]): j += 1
+        out += shaped(chars[i].font, chars[i].look[0], "".join(c.c for c in chars[i:j])) if chars[i].shaping else chars[i].w
+        i = j
+    return out
+def parts(a, b):
+    """True when a line can end between these two without a space."""
+    if mark(b.c) or b.c in NO_START or a.c in NO_END: return False
+    return wide(a.c) or wide(b.c) or a.shaping == b.shaping == "cluster" and not b.goes_on
 strong_rtl = lambda c: 0x590 <= ord(c) <= 0x8ff or 0xfb1d <= ord(c) <= 0xfdff or 0xfe70 <= ord(c) <= 0xfeff
 def breaks(b, size, w):
     """[(text, width, right to left)] of one block."""
-    chars = [(c, em(b["font"], r.get("bold", False), r.get("italic", False), c) * size * MM) for r in b["runs"] for c in r["text"].replace("\t", " ")]
-    text = "".join(c for c, _ in chars).replace("\r\n", "\x00\n").replace("\r", "\n")
-    chars = [(c, x) for c, (_, x) in zip(text, chars) if c != "\x00"]
+    where, chars = region("".join(r["text"] for r in b["runs"])), []
+    for r in b["runs"]:
+        for c in r["text"].replace("\t", " "): chars.append(Char(c, b["font"], r.get("bold", False), r.get("italic", False), where, chars[-1] if chars else None))
+    for a, c, n in zip(chars, chars[1:], [*chars[2:], None]): c.goes_on = goes_on(a.c, c.c, n and n.c)
     paras = [[]]
-    for c in chars: paras.append([]) if c[0] == "\n" else paras[-1].append(c)
-    out = []; wide = lambda s: sum(x for _, x in s); put = lambda s, r: out.append(("".join(c for c, _ in s), wide(s), r))
+    for i, c in enumerate(chars):
+        if c.c == "\r" and i + 1 < len(chars) and chars[i+1].c == "\n": continue
+        if c.c in "\r\n": paras.append([])
+        else: paras[-1].append(c)
+    out = []; wide_ = lambda s: ems(s) * size * MM; put = lambda s, r: out.append(("".join(c.c for c in s), wide_(s), r))
     for para in paras:
-        letters = [c for c, _ in para if c.isalpha()]
+        letters = [c.c for c in para if c.c.isalpha()]
         rtl = b["dir"] == "rtl" or b["dir"] == "auto" and bool(letters) and strong_rtl(letters[0])
         words, space = [], None      # (the first space before it, the word)
         for c in para:
-            if c[0] == " ": space = space or c; continue
-            if not words or space: words.append([space, []]); space = None
+            if c.c == " ": space = space or c; continue
+            if not words or space or parts(words[-1][1][-1], c): words.append([space, []]); space = None
             words[-1][1].append(c)
-        line = []
+        line, used = [], 0
         for sp, word in words:
-            if line and wide(line) + sp[1] + wide(word) <= w + 0.001: line = line + [sp] + word; continue
+            gap = wide_([sp]) if sp else 0
+            if line and used + gap + wide_(word) <= w + 0.001: line = line + ([sp] if sp else []) + word; used += gap + wide_(word); continue
             if line: put(line, rtl)
-            while wide(word) > w + 0.001 and len(word) > 1:
-                n = 1
-                while n < len(word) and wide(word[:n+1]) <= w + 0.001: n += 1
-                if n == len(word): break
+            while wide_(word) > w + 0.001:
+                # Where it can be broken: everywhere, but shaped letters only between clusters.
+                ends = [n for n in range(1, len(word)) if not (same_stretch(word[n-1], word[n]) and word[n].goes_on)]
+                if not ends: break
+                fit = [n for n in ends if wide_(word[:n]) <= w + 0.001]
+                n = ends[0]
+                for e in ends[1:]:
+                    if e not in fit: break
+                    n = e
                 put(word[:n], rtl); word = word[n:]
-            line = word
+            line, used = word, wide_(word)
         put(line, rtl)
     return out
 def setting(blocks, fit, w, h, top=False):
@@ -185,7 +237,7 @@ flows = [{"layout": L, "alternating": A, "sheets": S, "items": n, "ranges": (R :
   (pl("one"), [alt(2, pl("corner"))], {"1": pl("two-rows"), "7": pl("one")}, 20), (pl("one"), [alt(100, flow("grid", 5))], {}, 110), (pl("one"), [], {"0": flow("masonry", 5)}, 5)]]
 long = "A quiet morning by the lake, before anyone else was awake.  We made coffee and watched the fog lift."
 heb = "בוקר שקט ליד האגם, לפני שמישהו התעורר. הכנו קפה וצפינו בערפל"
-block = lambda runs, font="open-sans", size=18, align="center", dir="auto", kind="p", color="#333333": {"kind": kind, "font": font, "size": size, "align": align, "dir": dir, "color": color, "runs": [{"text": runs}] if isinstance(runs, str) else runs}
+block = lambda runs, font="noto-sans", size=18, align="center", dir="auto", kind="p", color="#333333": {"kind": kind, "font": font, "size": size, "align": align, "dir": dir, "color": color, "runs": [{"text": runs}] if isinstance(runs, str) else runs}
 B, I = {"bold": True}, {"italic": True}
 texts = []
 def words(name, blocks, w, h, fit="shrink"): texts.append({"name": name, "blocks": blocks, "fit": fit, "width": w, "height": h, **r4(setting(blocks, fit, w, h))})
@@ -200,6 +252,15 @@ words("a word wider than the box", [block([{"text": "Donaudampfschifffahrtsgesel
 words("a letter wider than the box", [block([{"text": "W", **B}], "inter", 200)], 10, 10)
 words("too much for the smallest size", [block(long, "poppins", 6)], 10, 5)
 words("characters no font has", [block("Hi 😀 你好", size=20)], 22, 50)
+ar, fa, hi = "صباح هادئ عند البحيرة، قبل أن يستيقظ أحد. التقطنا 24 صورة", "می‌خواهم به خانه بروم", "झील के किनारे एक शांत सुबह, सबके जागने से पहले। क्षत्रिय"
+ja, zh, tw, ko = "湖のそばの静かな朝。「コーヒー」をいれて、霧が晴れるのを見ていました。2026年の夏", "湖边安静的早晨，我们煮了咖啡，看着雾慢慢散去（真美）。Summer 2026", "湖邊安靜的早晨，我們煮了咖啡，看著霧慢慢散去。", "호숫가의 조용한 아침, 커피를 끓이고 안개가 걷히는 것을 보았다"
+for n, s in [("Arabic", ar), ("Persian", fa), ("Hindi", hi), ("Japanese", ja), ("Simplified Chinese", zh), ("Traditional Chinese", tw), ("Korean", ko), ("Thai", "เช้าอันเงียบสงบริมทะเลสาบ ก่อนที่ใครจะตื่นนอน น้ำใส"),
+             ("Bengali", "হ্রদের ধারে শান্ত সকাল, কফি আর কুয়াশা"), ("Tamil", "ஏரிக்கரையில் அமைதியான காலை, கொஞ்சம் காபி"), ("Telugu", "సరస్సు దగ్గర ప్రశాంతమైన ఉదయం"), ("Kannada", "ಸರೋವರದ ಬಳಿ ಶಾಂತ ಬೆಳಿಗ್ಗೆ"), ("Malayalam", "തടാകക്കരയിലെ ശാന്തമായ പ്രഭാതം"),
+             ("Gujarati", "તળાવ કિનારે શાંત સવાર"), ("Gurmukhi", "ਝੀਲ ਦੇ ਕੰਢੇ ਸ਼ਾਂਤ ਸਵੇਰ"), ("Odia", "ହ୍ରଦ କୂଳରେ ଶାନ୍ତ ସକାଳ"), ("Sinhala", "වැව අසල සන්සුන් උදෑසනක්"), ("Lao", "ຕອນເຊົ້າທີ່ງຽບສະຫງົບຢູ່ແຄມທະເລສາບ"), ("Khmer", "ព្រឹកដ៏ស្ងប់ស្ងាត់នៅក្បែរបឹង"), ("Burmese", "ကန်ဘေးက တိတ်ဆိတ်တဲ့ မနက်ခင်း"),
+             ("Armenian, Georgian and Amharic", "Հանգիստ առավոտ მშვიდი დილა ጸጥ ያለ ጠዋት")]: words(n, [block([{"text": s[:len(s)//2]}, {"text": s[len(s)//2:], "color": "#c03020"}] if n == "Japanese" else s, size=16)], 50, 80)
+words("Arabic in a serif, bold, with English", [block([{"text": "رحلتنا", **B}, {"text": " (Haifa) في 2026 و ٢٠٢٧"}], "eb-garamond", 18, "right")], 60, 40)
+words("joined words wider than the box", [block("فسيكفيكهمالله", size=40), block("राष्ट्रीयकरणक्षत्रिय", size=40)], 40, 200)
+words("a short text shows its region", [block("直"), block("直す"), block("直們"), block("直 한")], 60, 60)
 words("nothing", [block([])], 50, 50)
 words("styles inside a paragraph", [block([{"text": "A "}, {"text": "quiet mor", **B}, {"text": "ning, ", **I, "color": "#c03020"}, {"text": "before", **B, **I}, {"text": " anyone else was awake."}], "roboto", 16, "left")], 50, 60)
 words("italic where the font has none", [block([{"text": "Slanted", **I}, {"text": " and bold", **I, **B}], "oswald", 20)], 60, 30)
@@ -213,7 +274,7 @@ words("a Mac font is set in the one like it", [block("Georgia", "mac-georgia", 2
 caps = []
 def cap(name, l, rs, cs, style, w=210, h=297):
     caps.append({"name": name, "layout": l, "width": w, "height": h, "gap": 2, "margin": 6, "ratios": rs, "captions": cs, "style": style, "items": r4(caption_boxes(boxes(l, w, h, 2, 6, rs, {}), cs, rs, style, l["mode"] == "lanes"))})
-look = lambda font="open-sans", size=9, align="center", dir="auto", color="#333333": {"font": font, "size": size, "align": align, "dir": dir, "color": color}
+look = lambda font="noto-sans", size=9, align="center", dir="auto", color="#333333": {"font": font, "size": size, "align": align, "dir": dir, "color": color}
 st = look()
 cap("row mates line up", flow("grid", 9, 3), mix[:6], ["Short", long, "", "Alone in this row", "", ""], st)
 cap("lanes stay whole", flow("lanes", 9, 2), mix[:4], ["The lake", "", long, "x"], look("frank-ruhl-libre", 11))

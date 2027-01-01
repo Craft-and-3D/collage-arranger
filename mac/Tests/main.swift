@@ -106,7 +106,7 @@ for c in more.text {
     let box = Box(x: 0, y: 0, w: c.width, h: c.height), t = Fonts.setter.set(c.blocks.map(\.part), c.fit, box: box, inner: box, fill: "", top: false)
     check(same(t, .init(scale: c.scale, cut: c.cut, lines: c.lines), x: 0, y: 0), "text, \(c.name): \(t.scale) \(t.cut) \(t.lines.map { ($0.part, $0.text, $0.x, $0.y, $0.w) })")
     // What gets drawn must be as wide as what was measured.
-    for l in t.lines where !l.text.isEmpty && l.text.unicodeScalars.allSatisfy({ $0.value < 0x590 || (0x5D0...0x5EA).contains($0.value) }) {
+    for l in t.lines where !l.text.isEmpty && !l.text.contains("😀") {
         check(abs(drawnWidth(l) - l.w) < 0.05, "drawn width of “\(l.text)”: \(drawnWidth(l)) for \(l.w)")
     }
 }

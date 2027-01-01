@@ -22,7 +22,7 @@ struct TextRun: Equatable, Sendable {
 }
 /// One of each for a whole block or caption.
 struct TextLook: Equatable, Codable, Sendable {
-    var font = "open-sans"
+    var font = "noto-sans"
     var size = 18.0
     var align = TextAlign.center
     var dir = TextFlow.auto
@@ -80,11 +80,28 @@ struct FontInfo: Identifiable, Sendable {
     /// For a font that comes with macOS: the one that takes its place elsewhere.
     let like: String?
 
-    static let (all, fallbacks): ([FontInfo], [String: String]) = {
+    /// More files of Noto Sans, each for one script. They aren't fonts to choose.
+    struct Script: Sendable {
+        let info: FontInfo, covers: [ClosedRange<UInt32>], shaping: Shaping, region: Region?
+    }
+    /// How a script's letters are shaped: not at all, all that stand together, or each with its marks.
+    enum Shaping: String, Decodable, Sendable { case none = "", word, cluster }
+    /// Whose Chinese characters a text uses.
+    enum Region: String, Sendable, CaseIterable {
+        case simplified = "SC", traditional = "TC", japanese = "JP", korean = "KR"
+        init(_ text: String) {
+            let all = text.unicodeScalars
+            self = all.contains { (0x3040...0x30FF).contains($0.value) } ? .japanese : all.contains { (0xAC00...0xD7A3).contains($0.value) } ? .korean
+                : all.contains(where: FontInfo.traditional.contains) ? .traditional : .simplified
+        }
+    }
+
+    static let (all, fallbacks, scripts, traditional): ([FontInfo], [String: String], [Script], Set<Unicode.Scalar>) = {
         struct List: Decodable {
             struct Own: Decodable { var id, name: String, group: FontGroup, file: String, italics: Bool }
             struct Mac: Decodable { var id, name, like: String }
-            var fallback: [String: String], fonts: [Own], mac: [Mac]
+            struct More: Decodable { var id, name, file, region: String, covers: [[UInt32]], shaping: Shaping }
+            var fallback: [String: String], fonts: [Own], mac: [Mac], scripts: [More], traditional: String
         }
         guard let data = try? Data(contentsOf: Arrangement.folder.appendingPathComponent("fonts.json")), let list = try? JSONDecoder().decode(List.self, from: data)
         else { fatalError("fonts.json is missing from the app") }
@@ -92,10 +109,22 @@ struct FontInfo: Identifiable, Sendable {
         return (own + list.mac.map { m in
             let like = own.first { $0.id == m.like }!
             return FontInfo(id: m.id, name: m.name, group: like.group, file: like.file, italics: like.italics, like: m.like)
-        }, list.fallback)
+        }, list.fallback, list.scripts.map { s in
+            Script(info: FontInfo(id: s.id, name: s.name, group: .sans, file: s.file, italics: false, like: nil), covers: s.covers.map { $0[0]...$0[1] }, shaping: s.shaping, region: Region(rawValue: s.region))
+        }, Set(list.traditional.unicodeScalars))
     }()
     private static let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
     static func named(_ id: String) -> FontInfo? { byID[id] }
+    private static let scriptsByID = Dictionary(uniqueKeysWithValues: scripts.map { ($0.info.id, $0) })
+    static func script(_ id: String) -> Script? { scriptsByID[id] }
+    /// For each region: the files of every script, its own Chinese characters before the others'.
+    private static let ordered: [Region: [Script]] = Dictionary(uniqueKeysWithValues: Region.allCases.map { first in
+        (first, scripts.filter { $0.region == nil } + scripts.filter { $0.region == first } + Region.allCases.filter { $0 != first }.flatMap { r in scripts.filter { $0.region == r } })
+    })
+    /// The scripts' files that are for a character.
+    static func scripts(for u: Unicode.Scalar, _ region: Region) -> [Script] {
+        u.value < 0x530 ? [] : ordered[region]!.filter { $0.covers.contains { $0.contains(u.value) } }
+    }
     /// Where a character comes from when this font doesn't have it.
     var fallback: String { Self.fallbacks[group.rawValue]! }
 }

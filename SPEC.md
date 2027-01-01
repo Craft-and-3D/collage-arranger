@@ -16,7 +16,7 @@ Lengths are millimeters, measured from the top left of the sheet. Font sizes are
 | `paper.gap` | 0 to 10 | 2 |
 | `paper.margin` | 0 to 20 | 6 |
 | `paper.color` | `#rrggbb` | `#ffffff` |
-| `captions` | how captions look: `font`, `size` (5 to 36), `align`, `dir`, `color` (§5) | `open-sans`, 9, `center`, `auto`, `#333333` |
+| `captions` | how captions look: `font`, `size` (5 to 36), `align`, `dir`, `color` (§5) | `noto-sans`, 9, `center`, `auto`, `#333333` |
 
 A **layout** is one of:
 
@@ -121,9 +121,17 @@ A caption is one block without a `kind`.
 
 **Fonts.** `fonts.json` lists them. Those under `fonts` are open Google fonts whose files are in `fonts/` (`file` + `-Regular`, `-Bold` and, with `italics`, `-Italic` and `-BoldItalic`). Both apps carry them, so lines break the same everywhere. Those under `mac` come with macOS, and only the Mac app uses them; everywhere else the font named by `like` takes their place, the project keeps the choice, and the app says so. They are never put in the HTML export, which names the Mac font and carries the one `like` it. Italic in a font without italics is the upright slanted by 0.25.
 
-**Width** of a run = the sum of its characters' advances in the font (`hmtx`), with no kerning and no ligatures. A character is a Unicode code point. One that the font doesn't have comes from the `fallback` font of its `group`, in the same style. One that isn't there either counts as 1 em, and is drawn with a system font. Arabic and the scripts of India need their letters joined, so they are always drawn that way.
+**Where a character comes from**: the first of these that has it, in the same style.
 
-**Breaking** to a width: turn `\r\n` and `\r` into `\n` and tabs into spaces. Each `\n` ends a paragraph; an empty paragraph is an empty line. In a paragraph, words are what stands between spaces; runs of spaces count as one (the first), and spaces at the ends are dropped. A style can change inside a word without ending it. Put words on a line while it fits (within 0.001 mm), then start the next. A word wider than a whole line starts on a line of its own, is broken before the first character that doesn't fit (a line has at least one character), and what is left goes on as a word.
+1. The font.
+2. The `fallback` font of its `group`.
+3. The `scripts` whose `covers` has it. They are more files of Noto Sans, one for each script, with regular and bold. Those with a `region` are for Chinese, Japanese and Korean, and the text says which goes first: `JP` when it has kana (U+3040 to U+30FF), else `KR` when it has Hangul (U+AC00 to U+D7A3), else `TC` when it has one of the characters in `traditional`, else `SC`. The others follow in the order `SC`, `TC`, `JP`, `KR`. The text is the whole block, or the whole caption.
+
+One that isn't there either counts as 1 em, and is drawn with a system font. A zero width joiner or non-joiner (U+200C, U+200D) after a character from a script with `shaping` comes from that script's file too. An app loads a script's file only for text that needs it.
+
+**Width** of a run = the sum of its characters' advances in the font (`hmtx`), with no kerning and no ligatures. A character is a Unicode code point. In a script with `shaping`, letters change with their neighbors, so neighboring letters from the same file and in the same weight and slant are shaped together with OpenType (the features that are on by default, without `kern`, `liga` and `clig`), and the advances of what comes out count. Digits are not letters here. `word`: as many as stand together, `cluster`: one cluster. A cluster is a character with those after it, up to the next one that is not a combining mark (category M), not U+200C or U+200D, not Thai or Lao *am* (U+0E33, U+0EB3), not right before a Burmese *asat* (U+103A), and that doesn't follow a joiner (U+094D, 09CD, 0A4D, 0ACD, 0B4D, 0BCD, 0C4D, 0CCD, 0D4D, 0DCA, 1039, 17D2) or a Thai or Lao vowel written first (U+0E40 to 0E44, 0EC0 to 0EC4).
+
+**Breaking** to a width: turn `\r\n` and `\r` into `\n` and tabs into spaces. Each `\n` ends a paragraph; an empty paragraph is an empty line. In a paragraph, words are what stands between spaces; runs of spaces count as one (the first), and spaces at the ends are dropped. A word also ends, with no space, next to a wide character (U+2E80 to 2FDF, 3000 to 30FF, 3105 to 312F, 31A0 to 9FFF, F900 to FAFF, FE30 to FE4F, FF00 to FFEF) and between two clusters of a script whose `shaping` is `cluster`. It doesn't end before a combining mark or one of ``` 、。，．・：；？！）］｝〕〉》」』】〙〗〟ー々ゝゞヽヾぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ…‥,.:;!?)]}”’%ๆฯໆຯ၊။។៕ ```, or after one of ``` （［｛〔〈《「『【〘〖〝([{“‘ ```. A style can change inside a word without ending it. Put words on a line while it fits (within 0.001 mm), then start the next. A word wider than a whole line starts on a line of its own, is broken before the first character that doesn't fit (a line has at least one character), and what is left goes on as a word. Shaped letters are broken only between clusters, and both parts are shaped again.
 
 **Placing**: in each block lines are 1.3 × its size apart, and the baseline is 0.35 × size below the middle of its line. Before every block but the first there is a space of 0.5 × its size. Lines are aligned left, center or right whatever their direction. With `dir` `auto` every line of a paragraph runs in the direction of the paragraph's first letter.
 
@@ -153,7 +161,7 @@ A `.collage` file is a ZIP with `project.json` and the original photos in `photo
   "alternating": [ { "every": 2, "layout": { "mode": "places", "places": "one" } } ],
   "sheets": { "3": { "mode": "grid", "perPage": 4, "strips": 2 } },
   "paper": { "width": 210, "height": 297, "landscape": false, "gap": 2, "margin": 6, "color": "#ffffff" },
-  "captions": { "font": "open-sans", "size": 9, "align": "center", "dir": "auto", "color": "#333333" },
+  "captions": { "font": "noto-sans", "size": 9, "align": "center", "dir": "auto", "color": "#333333" },
   "items": [
     { "type": "photo", "file": "photos/0001.jpg", "name": "Beach.jpg", "zoom": 1, "x": 0.5, "y": 0.5, "frame": 0,
       "caption": { "runs": [ { "text": "The " }, { "text": "beach", "bold": true } ], "style": { "font": "rubik", "size": 11, "align": "left", "dir": "auto", "color": "#333333" } } },

@@ -5,7 +5,7 @@
 - More layouts: an even grid, columns of whole uncropped photos, and 12 set arrangements such as one large photo with three below.
 - One layout for all pages, others that alternate with it (every 2 pages, every 5, and so on), and a layout of its own for any page. The Page button in the floating bar has that, and puts a page's moved borders and crops back.
 - Text blocks with headings and paragraphs, and captions under photos, with bold, italic and colored words. Text that doesn’t fit is made smaller or cut off, as you choose.
-- 17 fonts for Latin, Greek, Cyrillic and Hebrew in both apps, and 14 that come with the Mac in the Mac app. Text stays real text in PDF and HTML.
+- 18 fonts in both apps, starting with Noto Sans, which has Latin, Greek, Cyrillic, Hebrew, Arabic and Persian, the scripts of India, Chinese, Japanese, Korean, Thai, Lao, Khmer, Burmese, Armenian, Georgian and Ethiopic, and 14 that come with the Mac in the Mac app. Text stays real text in PDF and HTML.
 - SVG pictures, as shapes in the Mac app's PDFs.
 - Animated GIF, PNG and WebP: choose the still that prints; the HTML export moves.
 - The HTML export is laid out with CSS grid, subgrid and, where the browser has it, grid-lanes.
