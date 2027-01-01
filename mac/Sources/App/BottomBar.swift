@@ -1,6 +1,6 @@
 // The floating bar, as in Repeat & Crop: pills that show an icon and the current value (the
 // name is in the tooltip) and open one shared panel, which can be moved by its header. The
-// selected photo sits in a capsule of its own. While cropping, the bar holds the crop tools.
+// capsule on the left is about what you look at: the page, and the selected photo. While cropping, the bar holds the crop tools.
 
 import AppKit
 import SwiftUI
@@ -12,7 +12,7 @@ enum BarItem: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 
     /// The settings pills, in order.
-    static let settings: [BarItem] = [.sheet, .layout, .page, .spacing]
+    static let settings: [BarItem] = [.sheet, .layout, .spacing]
 
     var title: String {
         switch self {
@@ -76,7 +76,7 @@ struct BottomBar: View {
         item == .photo && selected?.text != nil ? "This text" : item == .page ? "Page \(model.page + 1)" : item.title
     }
     /// Icons alone when the values would run into the zoom control.
-    private var showsValues: Bool { width >= (selected == nil ? 900 : 1140) }
+    private var showsValues: Bool { width >= (selected == nil ? 920 : 1180) }
 
     var body: some View {
         bar
@@ -132,12 +132,19 @@ struct BottomBar: View {
             crop.barCapsule(padding: Self.barPadding).accessibilityElement(children: .contain).accessibilityLabel("Crop")
         } else {
             HStack(spacing: 12) {
-                if let p = selected {
-                    button(.photo, value: p.name) {
-                        if p.photo == nil { Image(systemName: "textformat") } else { ArtworkThumb(image: model.thumbs[p.id], height: 14) }
+                if !document.collage.items.isEmpty {
+                    // These two always say what they are about.
+                    HStack(spacing: 4) {
+                        button(.page, value: value(.page), named: true) { BarIcon(item: .page).frame(width: 18, height: 18) }
+                        if let p = selected {
+                            Divider().frame(height: 20).padding(.horizontal, 2)
+                            button(.photo, value: showsValues ? p.name : p.photo == nil ? "Text" : "Photo", named: true) {
+                                if p.photo == nil { Image(systemName: "textformat") } else { ArtworkThumb(image: model.thumbs[p.id], height: 14) }
+                            }
+                        }
                     }
-                        .barCapsule(padding: Self.barPadding, accent: true)
-                        .accessibilityElement(children: .contain).accessibilityLabel("Selection")
+                    .barCapsule(padding: Self.barPadding, accent: selected != nil)
+                    .accessibilityElement(children: .contain).accessibilityLabel("This page")
                 }
                 HStack(spacing: 4) {
                     ForEach(BarItem.settings) { item in
@@ -154,7 +161,7 @@ struct BottomBar: View {
         switch item {
         case .sheet: "\(Paper.of(s)?.name ?? "\(mm(s.width)) × \(mm(s.height)) mm") \(s.landscape ? "landscape" : "portrait")"
         case .layout: s.base.name + (s.base.mode == .places ? "" : ", \(s.base.perPage)")
-        case .page: "Page \(model.page + 1)"
+        case .page: "Page \(model.page + 1)" + (showsValues && s.own[model.page] != nil ? ", own layout" : "")
         case .spacing: "Gap \(mm(s.gap)), margin \(mm(s.margin))"
         case .photo: ""
         }
@@ -165,10 +172,10 @@ struct BottomBar: View {
         BarItem.endEditing { model.open = item }
     }
 
-    private func button<Icon: View>(_ item: BarItem, value: String, @ViewBuilder icon: @escaping () -> Icon) -> some View {
+    private func button<Icon: View>(_ item: BarItem, value: String, named: Bool = false, @ViewBuilder icon: @escaping () -> Icon) -> some View {
         // A click on the open panel's button keeps it open; Escape, a click on the canvas or
         // the menu command close it.
-        BarPill(label: title(item), value: value, isOpen: model.open == item, showsValue: showsValues, action: { setOpen(item) }, icon: icon)
+        BarPill(label: title(item), value: value, isOpen: model.open == item, showsValue: named || showsValues, action: { setOpen(item) }, icon: icon)
             .anchorPreference(key: BarButtonAnchors.self, value: .bounds) { [item: $0] }
     }
 
@@ -344,7 +351,7 @@ extension SheetLayout {
 private struct LayoutPanel: View {
     @Binding var document: CollageDocument
     @Bindable var model: WindowModel
-    /// Opens the Page panel.
+    /// Opens the page’s panel.
     var showPage: () -> Void
 
     private var s: Settings { document.collage.settings }
