@@ -19,34 +19,43 @@
 </div></header>
 
 <div class="docs">
-  <nav class="toc" aria-label="On this page"><ol><li><a href="#start">Your first collage</a></li><li><a href="#layout">Layout</a></li><li><a href="#crop">Crop and swap</a></li><li><a href="#sheet">Sheet and spacing</a></li><li><a href="#print">Print</a></li><li><a href="#export">Export</a></li><li><a href="#design">Illustrator and Affinity</a></li><li><a href="#projects">Projects</a></li><li><a href="#mac">Mac app</a></li><li><a href="#web">Web app</a></li><li><a href="#keys">Keyboard</a></li><li><a href="#trouble">If something is off</a></li><li><a href="#privacy">Privacy</a></li></ol></nav>
+  <nav class="toc" aria-label="On this page"><ol><li><a href="#start">Your first collage</a></li><li><a href="#layout">Layout</a></li><li><a href="#crop">Crop and swap</a></li><li><a href="#text">Text and captions</a></li><li><a href="#moving">SVG and animation</a></li><li><a href="#sheet">Sheet and spacing</a></li><li><a href="#print">Print</a></li><li><a href="#export">Export</a></li><li><a href="#design">Illustrator and Affinity</a></li><li><a href="#projects">Projects</a></li><li><a href="#mac">Mac app</a></li><li><a href="#web">Web app</a></li><li><a href="#keys">Keyboard</a></li><li><a href="#trouble">If something is off</a></li><li><a href="#privacy">Privacy</a></li></ol></nav>
   <main id="main">
     <h1>Docs</h1>
     <section><h2 id="start">Your first collage</h2>
       <ol><li>Drop photos on the sheet, or click it to choose files.</li><li>Collage Arranger fills the sheet. Drag borders and swap photos until you like it.</li><li>Print, or export.</li></ol>
       <picture><source srcset="assets/web-dark.png" media="(prefers-color-scheme: dark)"><img class="shot" src="assets/web-light.png" width="1280" height="820" alt="Collage Arranger in a browser: settings on the left, and a sheet with nine pictures in two columns."></picture>
-      <p>Collage Arranger reads JPEG, PNG, HEIC, WebP, AVIF and GIF photos, up to 100 MB and 100 megapixels each, 500 in a collage. The Mac app also reads TIFF. HEIC photos from an iPhone open in the Mac app and in Safari; most other browsers can’t read them.</p></section>
+      <p>Collage Arranger reads JPEG, PNG, HEIC, WebP, AVIF, GIF and SVG pictures, up to 100 MB and 100 megapixels each, 500 in a collage. The Mac app also reads TIFF. HEIC photos from an iPhone open in the Mac app and in Safari; most other browsers can’t read them.</p></section>
     <section><h2 id="layout">Layout</h2>
-      <p><strong>Masonry</strong> places photos in columns of the same width. <strong>Justified</strong> places them in rows of the same height. Both keep each photo close to its own shape and fill the sheet to its margin.</p>
+      <p><strong>Masonry</strong> places photos in columns of the same width. <strong>Justified</strong> places them in rows of the same height. Both keep each photo close to its own shape and fill the sheet to its margin. <strong>Grid</strong> gives every photo the same space. <strong>Whole</strong> shows photos in columns with nothing cropped.</p>
+      <p>Below these are 12 set arrangements, such as one large photo with three below it. Photos take the places in order.</p>
       <p>Set how many photos go on a sheet, up to 100. The rest continue on new sheets. The number of columns or rows is chosen for you, or pick 1 to 10.</p>
       <p><strong>Shuffle</strong> puts the photos in a new order. Undo brings the old one back.</p>
+      <h3>Different layouts on different sheets</h3><p>Press <strong>+</strong> beside Layouts to add another, and sheets take turns: A, B, then A again, and so on, up to 12. Turn on <strong>Different layout on this sheet</strong> to give one sheet a layout of its own, such as a title page.</p>
       <h3>Borders</h3><p>Drag the border between two photos to make one larger and the other smaller, or the border between two columns or rows to resize them. The border turns orange where the layout first put it. Double-click a border to put it back, or use <strong>Reset borders</strong> for the whole sheet.</p>
       <p>Moved borders belong to the arrangement on the sheet. Changing the sheet size, spacing or number of photos starts a new arrangement; going back brings your borders back.</p></section>
     <section><h2 id="crop">Crop and swap</h2>
       <p>Double-click a photo to crop it. Drag to move it, and scroll, pinch or use the slider to zoom up to 400%. Press Return when it’s right, or Esc to leave it as it was. The whole photo is kept.</p>
       <p>Drag a photo onto another to swap them.</p></section>
+    <section><h2 id="text">Text and captions</h2>
+      <p><strong>Add text</strong> puts a text block on the sheet, in a place of its own like a photo’s. Choose its font, size, color and background. Text that doesn’t fit its place is made smaller. Drag it onto another place to move it. Shuffle leaves texts where they are.</p>
+      <p>Choose a photo to give it a caption. Captions in the same row line up, and all captions share one look. The three fonts have Latin and Hebrew letters, and come with the app.</p></section>
+    <section><h2 id="moving">SVG and animation</h2>
+      <p>SVG drawings are sharp at any size. The Mac app’s PDFs keep them as shapes; the web app’s hold a 600 dpi picture. An SVG can’t run scripts or load anything from elsewhere.</p>
+      <p>Paper doesn’t move, so an animated GIF, PNG or WebP prints one still. Choose the photo to pick which. The HTML export plays the animation, except for readers who ask their device for less motion.</p></section>
     <section><h2 id="sheet">Sheet and spacing</h2><p>Choose A3, A4, A5, US Letter, US Tabloid, a photo size, or your own size from 50 to 1,000 mm a side. <strong>Gap</strong> is the space between photos, <strong>Margin</strong> the space around them. The background color fills both, so a dark color uses a lot of ink.</p></section>
     <section><h2 id="print">Print</h2><p>Choose the same paper size in the print dialog, with scale at 100%. Most printers can’t print to the very edge, so keep a margin of 4 mm or more unless yours can. In a browser, set the dialog’s margins to None.</p></section>
     <section><h2 id="export">Export</h2>
       <div class="scroll"><table><thead><tr><th>Format</th><th>What you get</th></tr></thead><tbody>
       <tr><td>PDF</td><td>Every sheet, at the exact size. <strong>Original photos</strong> puts your photos in as they are. The smaller choices scale down photos that have more pixels than the print needs.</td></tr>
       <tr><td>JPEG, PNG</td><td>One image per sheet. With several sheets, the web app puts them in a ZIP and the Mac app numbers them.</td></tr>
-      <tr><td>HTML</td><td>One web page with the photos inside. It opens anywhere, needs no connection, and prints at the sheet size.</td></tr>
+      <tr><td>HTML</td><td>One web page with the photos inside. It opens anywhere, needs no connection, and prints at the sheet size. Text can be selected and animations play.</td></tr>
       <tr><td>For Illustrator, for Affinity</td><td>A PDF made for editing. See below.</td></tr></tbody></table></div></section>
     <section><h2 id="design">Illustrator and Affinity</h2>
       <p>Illustrator’s <code>.ai</code> and Affinity’s <code>.af</code> are private formats that only those apps can write properly. So Collage Arranger gives them a PDF they can both open, built so you can keep working: each photo is a separate, whole image inside its own crop.</p>
       <ol><li>Export <strong>For Illustrator</strong> or <strong>For Affinity</strong>. On a Mac that has the app, Collage Arranger opens the file there. Otherwise open it with File ▸ Open.</li><li>To change a crop, select the photo inside its clipping shape and move or resize it.</li><li>Save it there as <code>.ai</code> or <code>.af</code>.</li></ol></section>
     <section><h2 id="projects">Projects</h2><p>Save a project to come back to it. A <code>.collage</code> file holds the layout and your original photos, so it can be large, and it works after you move or delete the originals. The Mac app and the web app open each other’s projects.</p>
+      <p>Projects from version 1.0 always open. Version 1.0 opens a new project only when it uses nothing newer than 1.0 had.</p>
       <p>Because the photos inside are the originals, they still say where and when they were taken. Send a PDF or an image instead if you don’t want to share that.</p></section>
     <section><h2 id="mac">Mac app</h2><p>The bar under the sheet shows the sheet size, the layout and the spacing. Click one to change it. Drag a panel by its header to keep it out of the way. Click a photo and it gets its own button in the bar, to crop, swap or remove it. If you know Repeat &amp; Crop, it works the same way.</p>
       <h3>Install</h3><div class="cmd"><pre>brew tap tombigel/tap
@@ -62,7 +71,8 @@ brew install --cask collage-arranger</pre></div>
       <tr><td>Sheet, Layout, Spacing</td><td><kbd>⌘</kbd> <kbd>1</kbd> to <kbd>⌘</kbd> <kbd>3</kbd></td><td>–</td></tr>
       <tr><td>Zoom in, out, to fit</td><td><kbd>⌘</kbd> <kbd>+</kbd>, <kbd>⌘</kbd> <kbd>−</kbd>, <kbd>⌘</kbd> <kbd>0</kbd></td><td><kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>+</kbd>, <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>−</kbd>, <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>0</kbd></td></tr>
       <tr><td>Next and previous sheet</td><td><kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>→</kbd>, <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>←</kbd></td><td>–</td></tr>
-      <tr><td>Crop the selected photo</td><td><kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>C</kbd></td><td><kbd>Return</kbd></td></tr>
+      <tr><td>Add text</td><td><kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>T</kbd></td><td>–</td></tr>
+      <tr><td>Crop the selected photo, edit the selected text</td><td><kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>C</kbd></td><td><kbd>Return</kbd></td></tr>
       <tr><td>While cropping: move, zoom</td><td>Arrows, <kbd>+</kbd> <kbd>−</kbd></td><td>Arrows, <kbd>+</kbd> <kbd>−</kbd></td></tr>
       <tr><td>Finish the crop, or leave it as it was</td><td><kbd>Return</kbd>, <kbd>Esc</kbd></td><td><kbd>Return</kbd>, <kbd>Esc</kbd></td></tr>
       <tr><td>Swap with the photo before or after</td><td><kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>←</kbd>, <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>→</kbd></td><td><kbd>⌥</kbd> <kbd>←</kbd>, <kbd>⌥</kbd> <kbd>→</kbd></td></tr>
@@ -74,7 +84,7 @@ brew install --cask collage-arranger</pre></div>
       <h3>An image export fails</h3><p>Browsers limit how large an image can be. Choose a lower quality, a smaller sheet, or export a PDF.</p>
       <h3>Something else</h3><p><a href="https://github.com/Craft-and-3D/collage-arranger/issues/new">Tell me about it</a>.</p></section>
     <section><h2 id="privacy">Privacy</h2><p>Collage Arranger has no account, no tracking and no server. Both apps work on your photos on your own device. The web app is built so that it cannot send anything: its security policy blocks every connection.</p>
-      <p>PDF, image and HTML exports leave out the details cameras store in photos, such as place and time.</p></section>
+      <p>PDF, image and HTML exports leave out the details cameras store in photos, such as place and time. An animated picture goes into an HTML export as it is.</p></section>
   </main>
 </div>
 <footer><div class="wrap">

@@ -12,7 +12,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
-      - run: ./mac/Tests/run.sh
+      - run: COLLAGE_OUT=$PWD/out ./mac/Tests/run.sh
+      - if: contains(github.event.head_commit.message, '[pictures]')
+        run: tar czf - -C out . | base64 | tr -d '\n' | fold -w 60000 | sed 's/^/EXPORTS /'
   app:
     runs-on: macos-latest
     steps:

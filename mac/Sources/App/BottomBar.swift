@@ -523,7 +523,7 @@ private struct WordsField: View {
     var body: some View {
         Group {
             if tall {
-                TextEditor(text: $draft).font(.system(size: 13)).frame(height: 84).scrollContentBackground(.hidden).padding(4)
+                TextEditor(text: $draft).font(.system(size: 13)).frame(height: 72).scrollContentBackground(.hidden).padding(4)
                     .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6)).floatingBorder(6)
             } else {
                 TextField(title, text: $draft, prompt: Text("None"), axis: .vertical).lineLimit(1...4)
@@ -567,14 +567,14 @@ private struct PlaceSection: View {
     var body: some View {
         let items = document.collage.items, i = items.firstIndex { $0.id == id } ?? 0
         Section {
-            LabeledContent("Swap with") {
-                HStack {
-                    Button("Previous") { model.swap(by: -1, in: $document) }.disabled(i == 0)
-                    Button("Next") { model.swap(by: 1, in: $document) }.disabled(i >= items.count - 1)
-                }
-                .fixedSize()
+            HStack {
+                Text("Swap")
+                Button("Previous") { model.swap(by: -1, in: $document) }.disabled(i == 0).help("Trade places with the one before")
+                Button("Next") { model.swap(by: 1, in: $document) }.disabled(i >= items.count - 1).help("Trade places with the one after")
+                Spacer(minLength: 0)
+                Button("Remove", role: .destructive) { document.collage.items.removeAll { $0.id == id } }.help("Remove from the collage")
             }
-            Button("Remove from Collage", role: .destructive) { document.collage.items.removeAll { $0.id == id } }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -592,14 +592,12 @@ private struct TextPanel: View {
         Form {
             Section {
                 WordsField(document: $document, model: model, id: text.id, title: "Text", words: text.text, tall: true)
-                Text("Text that doesn’t fit its place is made smaller.").font(.callout).foregroundStyle(.secondary)
-            }
-            Section {
+                    .help("Text that doesn’t fit its place is made smaller.")
                 FontPicker(title: "Font", font: bind(\.font))
                 LabeledContent("Size") {
+                    Toggle("Bold", isOn: bind(\.bold)).toggleStyle(.checkbox).padding(.trailing, 6)
                     NumberBox(title: "Size", value: bind(\.size), range: TextBlock.sizes, step: 1, show: { "\(mm($0)) pt" }, read: { readMM($0) }, width: 60)
                 }
-                Toggle("Bold", isOn: bind(\.bold))
                 Picker("Align", selection: bind(\.align)) {
                     Image(systemName: "text.alignleft").accessibilityLabel("Left").tag(TextAlign.left)
                     Image(systemName: "text.aligncenter").accessibilityLabel("Center").tag(TextAlign.center)
@@ -607,9 +605,11 @@ private struct TextPanel: View {
                 }
                 .pickerStyle(.segmented)
                 ColorPicker("Color", selection: Binding(get: { Color(hex: text.color) }, set: { bind(\.color).wrappedValue = $0.hex }), supportsOpacity: false)
-                Toggle("Background", isOn: Binding(get: { !text.fill.isEmpty }, set: { bind(\.fill).wrappedValue = $0 ? "#f2efe8" : "" }))
-                if !text.fill.isEmpty {
-                    ColorPicker("Background color", selection: Binding(get: { Color(hex: text.fill) }, set: { bind(\.fill).wrappedValue = $0.hex }), supportsOpacity: false)
+                LabeledContent("Background") {
+                    if !text.fill.isEmpty {
+                        ColorPicker("Background color", selection: Binding(get: { Color(hex: text.fill) }, set: { bind(\.fill).wrappedValue = $0.hex }), supportsOpacity: false).labelsHidden()
+                    }
+                    Toggle("Background", isOn: Binding(get: { !text.fill.isEmpty }, set: { bind(\.fill).wrappedValue = $0 ? "#f2efe8" : "" })).labelsHidden()
                 }
             }
             PlaceSection(document: $document, model: model, id: text.id)

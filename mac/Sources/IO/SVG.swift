@@ -43,6 +43,7 @@ enum SVG {
             root.removeAttribute(forName: name)
             root.addAttribute(XMLNode.attribute(withName: name, stringValue: value) as! XMLNode)
         }
+        sizePercents(root, box.count == 4 ? (box[2], box[3]) : size)
         if box.count != 4 { set("viewBox", "0 0 \(size.0) \(size.1)") }
         set("width", String(size.0))
         set("height", String(size.1))
@@ -107,6 +108,26 @@ enum SVG {
             if let c = child as? XMLElement {
                 if ["script", "foreignobject", "iframe"].contains((c.localName ?? "").lowercased()) { c.detach() } else { clean(c) }
             } else if e.localName == "style", let text = child.stringValue { child.stringValue = css(text) }
+        }
+    }
+
+    /// Turns percentages of the drawing into lengths, since AppKit reads "100%" as 100.
+    private static func sizePercents(_ e: XMLElement, _ view: (Double, Double)) {
+        for case let c as XMLElement in e.children ?? [] {
+            let kind = c.localName ?? ""
+            // These have percentages of something else inside.
+            if ["svg", "symbol", "linearGradient", "radialGradient", "pattern", "mask", "filter", "marker"].contains(kind) { continue }
+            for a in c.attributes ?? [] {
+                guard let name = a.name, let raw = a.stringValue?.trimmingCharacters(in: .whitespaces), raw.hasSuffix("%"), let v = Double(raw.dropLast()) else { continue }
+                let whole: Double? = switch name {
+                case "x", "width", "cx", "rx", "x1", "x2": view.0
+                case "y", "height", "cy", "ry", "y1", "y2": view.1
+                case "r", "stroke-width": ((view.0 * view.0 + view.1 * view.1) / 2).squareRoot()
+                default: nil
+                }
+                if let whole { a.stringValue = String(v / 100 * whole) }
+            }
+            sizePercents(c, view)
         }
     }
 

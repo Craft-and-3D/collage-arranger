@@ -255,6 +255,10 @@ do {
     c.shufflePhotos()
     check(c.items[1].text?.text == "new" && c.items[3].id == title.id && Set(c.photos.map(\.id)).count == 3, "shuffle leaves the texts")
 }
+do {
+    let im = PhotoReader.scaled(Data("<svg xmlns='http://www.w3.org/2000/svg' width='50mm' height='100mm'><rect width='100%' height='100%' fill='#00ff00'/><rect x='50%' width='50%' height='50%' fill='#0000ff'/></svg>".utf8), side: 200)!
+    check((im.width, im.height) == (100, 200) && like(color(im, 0.9, 0.9), [0, 255, 0]) && like(color(im, 0.75, 0.25), [0, 0, 255]) && like(color(im, 0.25, 0.25), [0, 255, 0]), "SVG percentages: \(color(im, 0.9, 0.9))")
+}
 for (what, bad) in [
     ("entities", "<!DOCTYPE svg [<!ENTITY a 'b'>]><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/>"), ("no size", "<svg xmlns='http://www.w3.org/2000/svg'/>"), ("cut short", "<svg viewBox='0 0 1 1'><g>"),
     ("a loop", "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'><g id='a'><use href='#a'/></g></svg>"),
@@ -269,7 +273,15 @@ if CommandLine.arguments.count > 2 {
     check(w.problems.isEmpty && !w.collage.photos.isEmpty, "opens the web app's project: \(w.problems)")
     let album = try Collage.open(Data(contentsOf: root.appendingPathComponent("fixtures/web-album.collage")))
     check(album.problems.isEmpty && album.collage.items.contains { $0.text != nil } && album.collage.photos.contains { $0.frames > 1 }, "opens the web app's album: \(album.problems)")
-    check(PDFDocument(data: try Renderer.pdf(album.collage, title: "Album"))?.pageCount == album.collage.pageCount, "the album's PDF")
+    let albumPDF = try Renderer.pdf(album.collage, title: "Album")
+    check(PDFDocument(data: albumPDF)?.pageCount == album.collage.pageCount, "the album's PDF")
+    // COLLAGE_OUT=folder keeps the album's exports, to look at.
+    if let out = ProcessInfo.processInfo.environment["COLLAGE_OUT"].map({ URL(fileURLWithPath: $0) }) {
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        try albumPDF.write(to: out.appendingPathComponent("album.pdf"))
+        _ = try Renderer.write(album.collage, .html, dpi: 100, title: "Album", to: out.appendingPathComponent("album.html"))
+        _ = try Renderer.write(album.collage, .png, dpi: 72, title: "Album", to: out.appendingPathComponent("album.png"))
+    }
 }
 
 print("\(passed) passed, \(failed) failed")

@@ -4,8 +4,9 @@
 
 A small Mac app and web app that lays out photos on a sheet, for printing or for editing further.
 
-- Columns (masonry) or rows (justified), as many photos per sheet as you like, on as many sheets as it takes.
+- Columns (masonry), rows (justified), a grid, whole uncropped photos, or 12 set arrangements. The same on every sheet, taking turns, or different on one sheet. As many photos per sheet as you like, on as many sheets as it takes.
 - Drag the borders, swap photos, crop in place.
+- Text blocks and captions, SVG pictures, and animated images that print as the still you choose.
 - Prints at the exact sheet size. Exports PDF, JPEG, PNG and HTML.
 - For Illustrator and Affinity: a PDF in which every photo is a separate, whole image inside its own crop. Only those apps can write real `.ai` and `.af` files, so you save it as one there.
 - Projects (`.collage`) open in both apps.
@@ -17,7 +18,8 @@ The Mac app, the specification both apps follow, and the website. The web app's 
 
 | Folder | What |
 |---|---|
-| [`SPEC.md`](SPEC.md), `fixtures/` | How collages are laid out and stored. Both apps must pass the fixtures. |
+| [`SPEC.md`](SPEC.md), `layouts.json`, `fixtures/` | How collages are laid out and stored. Both apps must pass the fixtures. |
+| `fonts/` | The fonts both apps carry. |
 | `mac/` | The Mac app: SwiftUI, built with `swiftc`, no Xcode project. macOS 14 or later. |
 | `site/` | The homepage and docs. |
 | `packaging/` | The Homebrew cask, filled in by `mac/release.sh`. |
@@ -28,6 +30,7 @@ The Mac app, the specification both apps follow, and the website. The web app's 
 mac/Tests/run.sh               # Mac tests
 mac/build.sh                   # build and install to ~/Applications
 python3 tools/make-fixtures.py # fixtures, from the spec
+python3 tools/make-sheets.py   # fixtures for layouts, text and projects (needs fonttools)
 ```
 
 ## Release
@@ -36,6 +39,6 @@ python3 tools/make-fixtures.py # fixtures, from the spec
 
 ## Acknowledgements
 
-Collage Arranger ships no third-party code, fonts or images. The Mac app uses Apple's frameworks and SF Symbols. The logo and the sample pictures are the project's own.
+Collage Arranger ships three fonts under the [SIL Open Font License](https://openfontlicense.org): [Heebo](https://github.com/OdedEzer/heebo), [Frank Ruhl Libre](https://github.com/fontef/frankruhllibre) and [Amatic SC](https://github.com/googlefonts/AmaticSC). Their licenses are beside them in `fonts/`, and in the app. It ships no third-party code or images. The Mac app uses Apple's frameworks and SF Symbols. The logo and the sample pictures are the project's own.
 
 MIT License.
