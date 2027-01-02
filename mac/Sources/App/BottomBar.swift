@@ -549,6 +549,8 @@ private struct UpTo<Content: View>: View {
             ViewThatFits(in: .vertical) {
                 content()
                 ScrollView(.vertical) { content() }
+                    // COLLAGE_SCROLL=1 shows the end of a panel, for screenshots.
+                    .defaultScrollAnchor(ProcessInfo.processInfo.environment["COLLAGE_SCROLL"] != nil ? .bottom : nil)
             }
         }
     }
