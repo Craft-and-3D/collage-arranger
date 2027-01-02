@@ -57,10 +57,3 @@ extension View {
         }
     }
 }
-
-extension Scene {
-    /// Opens only when asked for. Otherwise macOS can show a `Window` at launch beside the first project.
-    func notAtLaunch() -> some Scene {
-        if #available(macOS 15, *) { return defaultLaunchBehavior(.suppressed).restorationBehavior(.disabled) } else { return self }
-    }
-}

@@ -34,10 +34,6 @@ struct MainApp: App {
             AppCommands()
             MovePanelCommands()
         }
-
-        Window("Keyboard Shortcuts", id: "shortcuts") { ShortcutsView().keyboardFocusRings() }
-            .windowResizability(.contentSize)
-            .notAtLaunch()
     }
 }
 
@@ -67,7 +63,6 @@ extension FocusedValues {
 
 struct AppCommands: Commands {
     @FocusedValue(\.windowActions) private var actions
-    @Environment(\.openWindow) private var openWindow
 
     private var ready: Bool { actions?.hasPhotos == true }
 
@@ -122,7 +117,7 @@ struct AppCommands: Commands {
         }
         CommandGroup(replacing: .help) {
             Button("Collage Arranger Help") { NSWorkspace.shared.open(Links.help) }.keyboardShortcut("?")
-            Button("Keyboard Shortcuts") { openWindow(id: "shortcuts") }.keyboardShortcut("/")
+            Button("Keyboard Shortcuts") { ShortcutsWindow.show() }.keyboardShortcut("/")
             Divider()
             Button("Collage Arranger on the Web") { NSWorkspace.shared.open(Links.web) }
             Button("Report a Bug") { NSWorkspace.shared.open(Links.bug) }
@@ -143,6 +138,26 @@ enum About {
         }
         NSApp.activate()
         NSApp.orderFrontStandardAboutPanel(options: [.credits: text])
+    }
+}
+
+/// The Keyboard Shortcuts window. Not a `Window` scene: SwiftUI opens one at launch beside
+/// the first project when the launch doesn't open a project file.
+@MainActor
+enum ShortcutsWindow {
+    private static var window: NSWindow?
+
+    static func show() {
+        if window == nil {
+            let w = NSWindow(contentViewController: NSHostingController(rootView: ShortcutsView().keyboardFocusRings()))
+            w.title = "Keyboard Shortcuts"
+            w.isReleasedWhenClosed = false
+            w.tabbingMode = .disallowed
+            w.styleMask.remove(.resizable)
+            w.center()
+            window = w
+        }
+        window?.makeKeyAndOrderFront(nil)
     }
 }
 
