@@ -12,3 +12,4 @@
 - Never call a file `.ai` or `.af` that Illustrator or Affinity didn't write.
 - Text is US English.
 - The website is live from `site/` on `main`: a merge publishes it. Ask Tom before a release or the Homebrew cask. Until the first release, `data-mac="soon"` in `site/*.html` hides the Mac downloads; `mac/release.sh` takes it out.
+- The docs (`site/docs.html`) follow Repeat & Crop's: parts, short sections, steps, tables, and a picture where it shows what the words say. Their pictures are in `site/assets/docs`, light and dark, of the sample collages in `tools/docs` (drawings, English text, never anyone's photos). After a change to an app's look, remake them under the same names: `tools/docs/web-pictures.cjs URL` and `web-pictures.py` for the web app; `[docs pictures]` in a commit message, then `tools/docs/mac-pictures.py RUN`, for the Mac app.

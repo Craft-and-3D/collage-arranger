@@ -24,6 +24,25 @@ document.querySelectorAll('.cmd').forEach((c) => {
   c.append(b);
 });
 
+// Docs: mark the section being read in the contents list.
+const tocLinks = [...document.querySelectorAll('.toc a[href^="#"]')];
+if (tocLinks.length) {
+  const targets = tocLinks.map((a) => document.getElementById(a.hash.slice(1))).filter(Boolean);
+  const mark = () => {
+    let current = targets[0];
+    for (const t of targets) if (t.getBoundingClientRect().top < 120) current = t;
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) current = targets.at(-1);
+    tocLinks.forEach((a) => {
+      const on = a.hash === '#' + current.id;
+      if (on && !a.classList.contains('active')) { const box = a.closest('.toc'); if (box.scrollHeight > box.clientHeight) box.scrollTop = a.offsetTop - box.clientHeight / 2; }
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    });
+  };
+  addEventListener('scroll', mark, { passive: true });
+  mark();
+}
+
 // Tabs (the home page's hero): click or arrow keys switch panels.
 document.querySelectorAll('[data-tabs]').forEach((box) => {
   const tabs = [...box.querySelectorAll('[role="tab"]')];
