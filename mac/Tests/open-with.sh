@@ -1,8 +1,9 @@
 #!/bin/zsh
 # Opens several files at once in the built app, as Finder's Open With does, and checks
-# that they land in one window. Needs a screen and accessibility access (CI has both).
+# that they land in one window. CI only.
 #   ./build.sh first (BUILD_ONLY=1), then: mac/Tests/open-with.sh [FOLDER for screenshots]
 set -euo pipefail
+[[ -n "${CI:-}" ]] || { echo "Runs in CI only: it clears the app's unsaved projects."; exit 1; }
 cd "${0:A:h}/.."
 APP="$PWD/build/CollageArranger.app"; ID=com.tombigel.CollageArranger; PROC=CollageArranger
 TYPES=(jpg png heic webp gif tiff svg); WORD=photos
@@ -38,6 +39,10 @@ func count(_ e: AXUIElement, _ depth: Int = 0) -> String? {
 guard AXIsProcessTrusted() else { print("no accessibility access"); exit(2) }
 guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first else { print("not running"); exit(2) }
 let windows = get(AXUIElementCreateApplication(app.processIdentifier), kAXWindowsAttribute) as? [AXUIElement] ?? []
+for w in windows where count(w) == nil {
+    let size = get(w, kAXSizeAttribute).map { "\($0)" } ?? ""
+    FileHandle.standardError.write(Data("  other window: \(get(w, kAXTitleAttribute) ?? "" as CFString) \(get(w, kAXSubroleAttribute) ?? "" as CFString) \(size) children \((get(w, kAXChildrenAttribute) as? [AXUIElement] ?? []).map { get($0, kAXRoleAttribute) as? String ?? "" })\n".utf8))
+}
 print(windows.map { count($0) ?? "?" }.sorted().joined(separator: ", "))
 X
 swiftc -o "$DIR/check" "$DIR/check.swift"
@@ -47,7 +52,10 @@ sips -s format heic "$DIR/b.png" --out "$DIR/d.heic" >/dev/null
 sips -s format tiff "$DIR/b.png" --out "$DIR/e.tiff" >/dev/null
 cp ../fixtures/web.collage "$DIR/p.collage"; PROJECT="$DIR/p.collage"
 failed=0
-quit() { pkill -x $PROC || true; sleep 2; }
+quit() { # and forget its unsaved projects, which the next launch would bring back
+  pkill -x $PROC || true; sleep 2
+  rm -rf "$HOME/Library/Autosave Information"/*(N) "$HOME/Library/Saved Application State/$ID.savedState"
+}
 expect() { # name, expected windows
   sleep 8
   [[ -n "$OUT" ]] && mkdir -p "$OUT" && screencapture -x "$OUT/${1// /-}.png"
