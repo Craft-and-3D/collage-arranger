@@ -40,5 +40,9 @@ WORDS=/tmp/Languages.collage; python3 "$HERE/../tools/make-languages.py" $WORDS
 shot languages "$WORDS" COLLAGE_APPEARANCE=light
 WAYS=/tmp/Directions.collage; python3 "$HERE/../tools/make-directions.py" $WAYS
 shot text-rtl "$WAYS" COLLAGE_APPEARANCE=light COLLAGE_SELECT=6
+EDGES=/tmp/Borders.collage; python3 "$HERE/../tools/make-borders.py" $EDGES
+shot borders "$EDGES" COLLAGE_APPEARANCE=light COLLAGE_SELECT=1
+shot borders-all "$EDGES" COLLAGE_APPEARANCE=dark COLLAGE_SHEET=2
+shot borders-caption "$EDGES" COLLAGE_APPEARANCE=light COLLAGE_MORE=1 COLLAGE_SELECT=3
 shot sheet "$DOC" COLLAGE_APPEARANCE=light COLLAGE_OPEN_PANEL=sheet
 ls -la "$OUT"

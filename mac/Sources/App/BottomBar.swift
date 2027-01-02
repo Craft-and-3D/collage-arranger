@@ -817,13 +817,64 @@ private struct PlaceSection: View {
     }
 }
 
+/// A background: transparent, or the color beside it. Both are always there, with a ring around the one in use.
+private struct FillRow: View {
+    @Binding var fill: String
+    /// The color the well shows while the background is transparent.
+    @State private var last = "#ffffff"
+
+    var body: some View {
+        LabeledContent("Background") {
+            HStack(spacing: 10) {
+                Button { InkPanel.shared.close(); fill = "" } label: {
+                    swatch(on: fill.isEmpty) {
+                        Canvas { g, size in
+                            g.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.white))
+                            for x in 0..<Int(size.width / 5 + 1) { for y in 0..<Int(size.height / 5 + 1) where (x + y) % 2 == 1 {
+                                g.fill(Path(CGRect(x: x * 5, y: y * 5, width: 5, height: 5)), with: .color(Color(white: 0.8)))
+                            } }
+                            g.stroke(Path { $0.move(to: CGPoint(x: 0, y: size.height)); $0.addLine(to: CGPoint(x: size.width, y: 0)) }, with: .color(.red), lineWidth: 1.5)
+                        }
+                    }
+                }
+                .accessibilityLabel("Transparent").accessibilityAddTraits(fill.isEmpty ? .isSelected : []).help("Transparent")
+                Button {
+                    // The color that is there is a choice too, without changing it in the panel.
+                    let color = fill.isEmpty ? last : fill
+                    fill = color
+                    InkPanel.shared.open(color) { last = $0; fill = $0 }
+                } label: { swatch(on: !fill.isEmpty) { Color(hex: fill.isEmpty ? last : fill) } }
+                    .accessibilityLabel("Background color").accessibilityAddTraits(fill.isEmpty ? [] : .isSelected).help("Pick a color")
+            }
+            .buttonStyle(RingedPlainButtonStyle(cornerRadius: 8))
+        }
+        .onChange(of: fill, initial: true) { _, now in if !now.isEmpty { last = now } }
+        .onDisappear { InkPanel.shared.close() }
+    }
+    private func swatch(on: Bool, @ViewBuilder _ content: () -> some View) -> some View {
+        content().frame(width: 34, height: 18).clipShape(RoundedRectangle(cornerRadius: 5))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.primary.opacity(0.35), lineWidth: 1))
+            .padding(3).overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(on ? Color.accentColor : .clear, lineWidth: 2)).contentShape(Rectangle())
+    }
+}
+
 private struct TextPanel: View {
     @Binding var document: CollageDocument
     var model: WindowModel
     let text: TextBlock
 
     @State private var rich = RichText(split: true, most: Limits.text)
+    /// What a text without a border gets when it is given one.
+    @State private var spare = Border()
 
+    private func change(_ edit: (inout Border) -> Void) {
+        guard var b = (document.collage[text.id]?.text ?? text).border else { return }
+        edit(&b)
+        bind(\.border).wrappedValue = b
+    }
+    private func length(_ name: String, _ value: Double, _ range: ClosedRange<Double>, step: Double, _ set: @escaping (Double) -> Void) -> some View {
+        NumberBox(title: name, value: Binding(get: { value }, set: set), range: range, step: step, show: { "\(mm($0)) mm" }, read: { readMM($0) }, width: 60)
+    }
     private func bind<V>(_ path: WritableKeyPath<TextBlock, V>) -> Binding<V> {
         Binding(get: { (document.collage[text.id]?.text ?? text)[keyPath: path] }, set: { v in
             model.endTyping(saveTo: $document)
@@ -858,11 +909,27 @@ private struct TextPanel: View {
                 }
                 .pickerStyle(.segmented)
                 Text(note).font(.callout).foregroundStyle(.secondary)
-                LabeledContent("Background") {
-                    if !text.fill.isEmpty {
-                        ColorPicker("Background color", selection: Binding(get: { Color(hex: text.fill) }, set: { bind(\.fill).wrappedValue = $0.hex }), supportsOpacity: false).labelsHidden()
+            }
+            Section {
+                FillRow(fill: bind(\.fill))
+                Picker("Border", selection: Binding(get: { text.border?.style }, set: { style in
+                    if let b = text.border { spare = b }
+                    var b = text.border ?? spare
+                    if let style { b.style = style }
+                    bind(\.border).wrappedValue = style == nil ? nil : b
+                })) {
+                    Text("None").tag(Border.Style?.none)
+                    ForEach(Border.Style.allCases, id: \.self) { Text($0.rawValue.capitalized).tag(Border.Style?.some($0)) }
+                }
+                if let border = text.border {
+                    LabeledContent("Width") { length("Width", border.width, Border.widths, step: 0.1) { v in change { $0.width = v } } }
+                    ColorPicker("Color", selection: Binding(get: { Color(hex: border.color) }, set: { c in change { $0.color = c.hex } }), supportsOpacity: false)
+                    Picker("Corners", selection: Binding(get: { border.corner }, set: { corner in change { $0.corner = corner } })) {
+                        ForEach(Border.Corner.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
                     }
-                    Toggle("Background", isOn: Binding(get: { !text.fill.isEmpty }, set: { bind(\.fill).wrappedValue = $0 ? "#f2efe8" : "" })).labelsHidden()
+                    if border.corner != .square {
+                        LabeledContent("Corner size") { length("Corner size", border.radius, Border.radii, step: 0.5) { v in change { $0.radius = v } } }
+                    }
                 }
             }
             PlaceSection(document: $document, model: model, id: text.id)
@@ -911,7 +978,7 @@ private struct PhotoPanel: View {
             }
             Section {
                 let shared = document.collage.settings.captions, look = photo.caption.look ?? shared
-                WordsField(document: $document, model: model, id: photo.id, title: "Caption", parts: [TextPart(look: look, runs: photo.caption.runs)], background: document.collage.settings.color, text: rich)
+                WordsField(document: $document, model: model, id: photo.id, title: "Caption", parts: [TextPart(look: look, runs: photo.caption.runs)], background: look.fill.isEmpty ? document.collage.settings.color : look.fill, text: rich)
                 let part = TextPart(look: look, runs: rich.touched.first?.runs ?? photo.caption.runs)
                 StyleRow(text: rich, parts: [part], align: { a in edit { $0.align = a } }, turn: { to in edit { $0 = part.turned(to: to) } })
                 if photo.caption.look == nil { Text("Alignment and direction are for all captions.").font(.callout).foregroundStyle(.secondary) }
@@ -924,6 +991,7 @@ private struct PhotoPanel: View {
                         FontRows(looks: [look], change: edit)
                         LabeledContent("Size") { SizeBox(looks: [look], sizes: TextBlock.captionSizes, change: edit) }
                         ColorPicker("Color", selection: Binding(get: { Color(hex: look.color) }, set: { c in edit { $0.color = c.hex } }), supportsOpacity: false)
+                        FillRow(fill: Binding(get: { look.fill }, set: { v in edit { $0.fill = v } }))
                         Text(photo.caption.look == nil ? "All captions look like this." : "Only this caption looks like this.").font(.callout).foregroundStyle(.secondary)
                     }
                 }

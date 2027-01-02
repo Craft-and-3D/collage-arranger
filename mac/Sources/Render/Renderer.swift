@@ -90,13 +90,48 @@ enum Renderer {
         }
     }
 
+    /// Draws the color behind a text and its border, as shapes.
+    private static func draw(_ shape: BorderShape, fill: String, height: Double, in ctx: CGContext) {
+        func add(_ steps: [BorderShape.Step], closed: Bool = true) {
+            func up(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x, y: height - p.y) }
+            for (i, s) in steps.enumerated() {
+                switch s {
+                case .line(let p): if i == 0 { ctx.move(to: up(p)) } else { ctx.addLine(to: up(p)) }
+                case .curve(let a, let b, let p): ctx.addCurve(to: up(p), control1: up(a), control2: up(b))
+                }
+            }
+            if closed { ctx.closePath() }
+        }
+        ctx.saveGState()
+        defer { ctx.restoreGState() }
+        if !fill.isEmpty {
+            ctx.setFillColor(color(fill))
+            add(shape.outline())
+            ctx.fillPath()
+        }
+        ctx.setFillColor(color(shape.border.color))
+        for ring in shape.rings {
+            add(shape.outline(ring.lowerBound))
+            add(shape.outline(ring.upperBound))
+            ctx.fillPath(using: .evenOdd)
+        }
+        ctx.setStrokeColor(color(shape.border.color))
+        ctx.setLineWidth(shape.line)
+        ctx.setLineCap(shape.border.style == .dotted ? .round : .butt)
+        for s in shape.strokes {
+            ctx.setLineDash(phase: 0, lengths: [s.on, s.off])
+            add(s.steps, closed: s.closed)
+            ctx.strokePath()
+        }
+    }
+
     /// Draws text as text. One unit is a millimeter, y up, on a sheet `height` high.
     static func draw(_ t: TextDraw, height: Double, in ctx: CGContext) {
         let b = CGRect(x: t.box.x, y: height - t.box.y - t.box.h, width: t.box.w, height: t.box.h), k = TextSetter.point
         ctx.saveGState()
         defer { ctx.restoreGState() }
         ctx.clip(to: b)
-        if !t.fill.isEmpty { ctx.setFillColor(color(t.fill)); ctx.fill(b) }
+        if let border = t.border { draw(BorderShape(border, in: t.box), fill: t.fill, height: height, in: ctx) } else if !t.fill.isEmpty { ctx.setFillColor(color(t.fill)); ctx.fill(b) }
         ctx.textMatrix = .identity
         for l in t.lines where !l.runs.isEmpty {
             ctx.saveGState()

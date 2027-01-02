@@ -194,15 +194,51 @@ def setting(blocks, fit, w, h, top=False):
     down = 0 if top else (h - kept[-1]["end"]) / 2
     return {"scale": s / big, "cut": len(kept) < len(lines), "lines": [{k: v + down if k == "y" else v for k, v in l.items() if k != "end"} for l in kept]}
 def caption_boxes(bx, caps, rs, shared, lanes):
-    made = [c and {**shared, **c.get("style", {}), "runs": c["runs"]} if not isinstance(c, str) else c and {**shared, "runs": [{"text": c}]} for c in caps]
-    need = {i: 1.5 + 1.3*b["size"]*MM*len(breaks(b, b["size"], bx[i][2])) for i, b in enumerate(made) if b}
+    made = [c and {**shared, **({"fill": "", **c["style"]} if "style" in c else {}), "runs": c["runs"]} if not isinstance(c, str) else c and {**shared, "runs": [{"text": c}]} for c in caps]
+    filled = [bool(b and b.get("fill")) for b in made]
+    side = [min(1.5, b[2]/10) if on else 0 for b, on in zip(bx, filled)]
+    need = {i: 1.5 + 1.5*filled[i] + 1.3*b["size"]*MM*len(breaks(b, b["size"], bx[i][2] - 2*side[i])) for i, b in enumerate(made) if b}
     out = []
     for i, (x, y, w, h) in enumerate(bx):
         if i not in need: out.append({"box": [x, y, w, h]}); continue
         mates = [need[j] for j in need if abs(bx[j][1]-y) <= 0.01 and abs(bx[j][3]-h) <= 0.01]
         c = min(max(mates), 0.4*h); ph = h - c; pw = ph*rs[i] if lanes else w
-        out.append({"box": [x+(w-pw)/2, y, pw, ph], "caption": [x, y+ph+1.5, w, c-1.5], "text": setting([made[i]], "shrink", w, c - 1.5, True)})
+        q = side[i]; inner = [x+q, y+ph+1.5, w-2*q, max(0, c-1.5-1.5*filled[i])]
+        out.append({"box": [x+(w-pw)/2, y, pw, ph], "caption": [x, y+ph, w, c] if filled[i] else inner, "inner": inner, "text": setting([made[i]], "shrink", inner[2], inner[3], True)})
     return out
+
+# --- §5, borders ---
+CORNERS = {"square": (0, 0), "round": (.5, 1-2**-.5), "squircle": (.5, 1-2**-.25), "bevel": (.4, .5), "scoop": (.25, 2**-.5), "notch": (.25, 1)}
+def outline(w, h, corner, R, d, N=4000):
+    """Points of the outline d inside the box's, clockwise from the start of the top side."""
+    most, c = CORNERS[corner]
+    if not R: return [(d, d), (w-d, d), (w-d, h-d), (d, h-d)]
+    if corner in ("scoop", "notch"):
+        q = R + d
+        if corner == "notch": one = [(d, q), (q, q), (q, d)]
+        else:
+            a = math.asin(d/q); one = [(q*math.cos(t), q*math.sin(t)) for t in (math.pi/2-a + (2*a-math.pi/2)*i/N for i in range(N+1))]
+    else:
+        q = R - d*(1-2**-.5)/c
+        if q <= 0: return outline(w, h, "square", 0, d)
+        n = {"round": 2, "squircle": 4, "bevel": 1}[corner]
+        one = [(d+q-q*math.cos(t)**(2/n), d+q-q*math.sin(t)**(2/n)) for t in (math.pi/2*i/N for i in range(N+1))]
+        one[-1] = (d+q, d)
+    return [(w-x, y) for x, y in reversed(one)] + [(w-x, h-y) for x, y in one] + [(x, h-y) for x, y in reversed(one)] + one
+def area(p): return abs(sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(p, p[1:]+p[:1])))/2
+def around(p): return sum(math.dist(a, b) for a, b in zip(p, p[1:]+p[:1]))
+def border_case(w, h, width, style, corner, radius):
+    s = min(w, h); b, R = min(width, s/10), min(radius, s*CORNERS[corner][0])
+    pad = b + max(R*CORNERS[corner][1], min(3, w/10, h/10))
+    insets = {"solid": [0, b], "double": [0, b/3, 2*b/3, b]}.get(style, [0, b/2]); steps = []
+    if b and style in ("dashed", "dotted"):
+        if R: L = around(outline(w, h, corner, R, b/2)); steps = [L / fl(L/(3*b if style == "dashed" else 2*b) + .5)]
+        else:
+            for L in (w, h):
+                n = fl((L+b)/(3*b) + .5) if style == "dashed" else fl((L-b)/(2*b) + .5)
+                steps.append(2*b + (L-2*b*n)/(n-1) if style == "dashed" else (L-b)/n)
+    return {"width": w, "height": h, "border": {"width": width, "style": style, "color": "#333333", "corner": corner, "radius": radius}, "line": b, "radius": R, "inner": [pad, pad, w-2*pad, h-2*pad],
+            "areas": [[d, area(outline(w, h, corner, R, d))] for d in (insets if b else [0])], "steps": steps}
 
 r4 = lambda v: [r4(x) for x in v] if isinstance(v, list) else ({k: r4(x) for k, x in v.items()} if isinstance(v, dict) else round(v, 4) if isinstance(v, float) else v)
 mix = [1.5, .6667, 1, 1.7778, .75, 1.3333, 1.5, .8, 1]
@@ -280,7 +316,13 @@ cap("row mates line up", flow("grid", 9, 3), mix[:6], ["Short", long, "", "Alone
 cap("lanes stay whole", flow("lanes", 9, 2), mix[:4], ["The lake", "", long, "x"], look("frank-ruhl-libre", 11))
 cap("a long caption takes at most 40%", pl("large-three-below"), [1]*4, ["", long*3, "b", "c"], look("amatic-sc", 36))
 cap("captions of their own", flow("grid", 9, 2), mix[:4], [{"runs": [{"text": "The "}, {"text": "lake", "bold": True, "color": "#1060a0"}]}, {"runs": [{"text": heb}], "style": look("rubik", 14, "right", "rtl")}, "Two\nlines", {"runs": [{"text": long, "italic": True}], "style": look("tinos", 7, "left")}], st)
-json.dump({"flow": flows, "layout": cases, "text": texts, "captions": caps}, open(f"{ROOT}/fixtures/sheets.json", "w"), indent=1, ensure_ascii=False)
+green = {"fill": "#dfeee6"}
+cap("a color behind all captions", flow("grid", 9, 3), mix[:6], ["Short", long, "", "Alone", {"runs": [{"text": long}], "style": look("rubik", 7)}, "x"], {**st, **green})
+cap("a color behind one caption", flow("grid", 9, 2), mix[:4], ["Short", {"runs": [{"text": long}], "style": {**st, **green}}, "", ""], st)
+cap("a color behind captions in lanes", flow("lanes", 9, 2), mix[:4], ["The lake", "", long, "x"], {**st, **green})
+cap("a color behind captions in narrow places", flow("grid", 10, 10), [1]*10, ["Lake"]*10, {**st, **green}, w=100)
+borders = [border_case(w, h, b, style, corner, R) for w, h, b, R in [(80, 50, 1, 6), (50, 120, 2.5, 100), (60, 40, 0, 8), (20, 12, 10, 1), (90, 60, .3, 0)] for style in ("solid", "dashed", "dotted", "double") for corner in CORNERS]
+json.dump({"flow": flows, "layout": cases, "text": texts, "captions": caps, "borders": r4(borders)}, open(f"{ROOT}/fixtures/sheets.json", "w"), indent=1, ensure_ascii=False)
 
 # --- §7 ---
 paper = {"width": 210, "height": 297, "landscape": False, "gap": 2, "margin": 6, "color": "#ffffff"}
@@ -305,7 +347,10 @@ P = [("version 1", True, 1, v1), ("version 2", True, 2, v2), ("no alternating, s
  ("grid needs version 2", True, 2, {**plain, "layout": flow("grid"), "items": [photo]}),
  ("an SVG needs version 2", True, 2, {**plain, "items": [{**photo, "file": "photos/0001.svg"}]}),
  ("caption style needs version 2", True, 2, {**plain, "items": [photo], "captions": {**style, "size": 10}})]
-reads = {}
+edge = {"width": 1, "style": "solid", "color": "#333333", "corner": "round", "radius": 4}
+P += [("a border", True, 2, {**plain, "items": [{**text, "fill": "#fde8cf", "border": edge}]}), ("a border that only shapes the corners", True, 2, {**plain, "items": [{**text, "border": {"width": 0, "style": "double", "color": "#ABCDEF", "corner": "notch", "radius": 100}}]}),
+ ("a caption color needs version 2", True, 2, {**plain, "items": [photo], "captions": {**style, "fill": "#dfeee6"}}), ("a caption of its own with a color", True, 2, {**plain, "items": [{**photo, "caption": {"runs": [{"text": "x"}], "style": {**style, "fill": "#DFEEE6"}}}]})]
+reads = {"a border": {"items": [{**text, "fill": "#fde8cf", "border": edge}], "captions": style}, "a caption color needs version 2": {"captions": {**style, "fill": "#dfeee6"}, "items": [photo]}}
 for name, args in [("one that took turns", ([pl("corner")], {}, 9)), ("two that took turns", ([pl("one"), flow("masonry")], {"3": flow("grid", 4, 2)}, 40)), ("four that took turns", ([pl("one"), pl("corner"), flow("grid", 4), pl("two-rows")], {"2": pl("one"), "9": flow("lanes", 2)}, 33))]:
     d, reads[name] = turns(*args); P.append((name, True, 2, d))
 P += [("text from before 1.1 was finished", True, 2, {**plain, "captions": old_style, "items": [old_text, {**photo, "caption": "x"}]}), ("a caption with styles and a look of its own", True, 2, {**plain, "items": [{**photo, "caption": {"runs": [{"text": "a", "bold": True, "italic": True, "color": "#ff0000"}, {"text": "b"}], "style": look("mac-georgia", 12, "left", "rtl")}}]}), ("headings", True, 2, {**plain, "items": [{**text, "fit": "cut", "blocks": page}]})]
@@ -318,10 +363,12 @@ for name, o in [("version 3", {"version": 3}), ("unknown mode", {"layout": flow(
   ("caption of its own, half a style", {"items": [{**photo, "caption": {"runs": [{"text": "x"}], "style": {"font": "inter"}}}]}), ("caption direction", {"captions": {**style, "dir": "up"}}), ("caption without runs", {"items": [{**photo, "caption": {"style": style}}]}),
   *[(n, {"items": [{**text, **o}]}) for n, o in [("no blocks", {"blocks": []}), ("51 blocks", {"blocks": [block("x")]*51}), ("fit", {"fit": "stretch"}), ("no fill", {"fill": None})]],
   *[(n, {"items": [{**text, "blocks": [block("x"), {**block("x"), **o}]}]}) for n, o in [("long text", {"runs": [{"text": "x"*2500}, {"text": "x"*2500}]}), ("201 runs", {"runs": [{"text": "x"}]*201}), ("text size 5", {"size": 5}), ("text color", {"color": "red"}), ("text align", {"align": "justify"}), ("text kind", {"kind": "h4"}), ("text font", {"font": "sans"}), ("run color", {"runs": [{"text": "x", "color": "red"}]}), ("bold 1", {"runs": [{"text": "x", "bold": 1}]}), ("run without text", {"runs": [{}]})]],
+  *[(f"border {n}", {"items": [{**text, "border": {**edge, **o}}]}) for n, o in [("width 11", {"width": 11}), ("width -1", {"width": -1}), ("style", {"style": "groove"}), ("color", {"color": "red"}), ("corner", {"corner": "superellipse(2)"}), ("radius 101", {"radius": 101}), ("without a radius", {"radius": None})]],
+  ("border as text", {"items": [{**text, "border": "1mm solid"}]}), ("caption fill", {"captions": {**style, "fill": "red"}}), ("caption fill of its own", {"items": [{**photo, "caption": {"runs": [{"text": "x"}], "style": {**style, "fill": "red"}}}]}),
   ("501 items", {"items": [text]*501}), ("offset name", {"dividers": {"k": {"col": 1}}}), ("offset size", {"dividers": {"k": {"col1": 1001}}})]:
     P.append((name, False, 0, {**v2, **{k: v for k, v in o.items()}}))
 old = no(v2, "layout", "alternating")
 for name, o in [("no layout", {}), ("no layouts", {"layouts": []}), ("13 layouts", {"layouts": [pl("one")]*13}), ("one of the layouts unknown", {"layouts": [pl("one"), flow("spiral")]})]: P.append((name, False, 0, {**old, **o}))
 P.append(("version 1 with a new mode", False, 0, {**v1, "layout": flow("grid")}))
 json.dump([{"name": n, "ok": ok, **({"writes": w} if ok else {}), **({"reads": reads[n]} if n in reads else {}), "project": p} for n, ok, w, p in P], open(f"{ROOT}/fixtures/projects.json", "w"), ensure_ascii=False)
-print(len(cases), "layouts,", len(texts), "texts,", len(caps), "captions,", len(P), "projects")
+print(len(cases), "layouts,", len(texts), "texts,", len(caps), "captions,", len(borders), "borders,", len(P), "projects")
