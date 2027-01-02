@@ -5,7 +5,7 @@ import Foundation
 import ImageIO
 
 enum PhotoReader {
-    enum Kind { case jpeg, png, heic, webp, gif, tiff, avif
+    enum Kind { case jpeg, png, heic, webp, gif, tiff, avif, svg
         var ext: String {
             switch self {
             case .jpeg: "jpg"
@@ -15,6 +15,7 @@ enum PhotoReader {
             case .gif: "gif"
             case .tiff: "tif"
             case .avif: "avif"
+            case .svg: "svg"
             }
         }
         /// Kinds that can have see-through parts, or that shouldn't lose quality.
@@ -35,7 +36,7 @@ enum PhotoReader {
             if ["avif", "avis"].contains(brand) { return .avif }
             if ["heic", "heix", "hevc", "hevx", "mif1", "msf1"].contains(brand) { return .heic }
         }
-        return nil
+        return b.contains(0x3C) && SVG.isSVG(data) ? .svg : nil
     }
 
     static func source(_ data: Data) -> (CGImageSource, Int)? {
@@ -51,19 +52,26 @@ enum PhotoReader {
 
     static func read(_ data: Data, name: String) throws -> Photo {
         guard data.count <= Limits.photoBytes else { throw CollageError("is over 100 MB") }
-        guard kind(of: data) != nil else { throw CollageError("isn’t a photo Collage Arranger can read. Use JPEG, PNG, HEIC, WebP or TIFF") }
+        guard let kind = kind(of: data) else { throw CollageError("isn’t a picture Collage Arranger can read. Use JPEG, PNG, HEIC, WebP, GIF, TIFF or SVG") }
+        if kind == .svg {
+            let size = try SVG.prepare(data)
+            return Photo(id: UUID(), name: name, data: data, width: Int(size.width.rounded()), height: Int(size.height.rounded()), ratio: size.width / size.height)
+        }
         guard let (s, i) = source(data), let p = CGImageSourceCopyPropertiesAtIndex(s, i, nil) as? [CFString: Any],
               let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int, w > 0, h > 0
         else { throw CollageError("can’t be opened") }
         guard w <= 100_000, h <= 100_000, w * h <= Limits.pixels else { throw CollageError("is over 100 megapixels") }
         let sideways = (p[kCGImagePropertyOrientation] as? Int ?? 1) >= 5
-        return Photo(id: UUID(), name: name, data: data, width: sideways ? h : w, height: sideways ? w : h)
+        let (width, height) = sideways ? (h, w) : (w, h)
+        let frames = [.gif, .png, .webp].contains(kind) ? CGImageSourceGetCount(s) : 1
+        return Photo(id: UUID(), name: name, data: data, width: width, height: height, ratio: Double(width) / Double(height), frames: frames)
     }
 
-    /// The photo upright, at most `side` pixels on its long side.
-    static func scaled(_ data: Data, side: Int) -> CGImage? {
-        guard let (s, i) = source(data) else { return nil }
-        return CGImageSourceCreateThumbnailAtIndex(s, i, [
+    /// The photo upright, at most `side` pixels on its long side. `frame` picks an animation's still.
+    static func scaled(_ data: Data, side: Int, frame: Int = 0) -> CGImage? {
+        if kind(of: data) == .svg { return SVG.picture(data, side: max(1, side)) }
+        guard let (s, first) = source(data) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(s, frame > 0 ? min(frame, CGImageSourceGetCount(s) - 1) : first, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,

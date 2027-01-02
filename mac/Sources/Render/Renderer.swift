@@ -1,6 +1,7 @@
 // Turns the collage into files (SPEC.md §6) with Core Graphics.
 
 import CoreGraphics
+import CoreText
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -24,9 +25,9 @@ enum OutputFormat: String, CaseIterable, Identifiable, Sendable {
         case .pdf: "For printing, at the exact paper size."
         case .illustrator: "A PDF whose photos and crops stay editable, opened in Illustrator. Only Illustrator can write .ai files: save it as .ai there."
         case .affinity: "A PDF whose photos and crops stay editable, opened in Affinity. Only Affinity can write .af files: save it as .af there."
-        case .jpeg: "One image per sheet, numbered when there is more than one."
-        case .png: "One image per sheet, with no compression loss, numbered when there is more than one."
-        case .html: "One web page with everything inside."
+        case .jpeg: "One image per page, numbered when there is more than one."
+        case .png: "One image per page, with no compression loss, numbered when there is more than one."
+        case .html: "One web page with everything inside. Animated pictures keep moving."
         }
     }
     var type: UTType {
@@ -52,40 +53,68 @@ enum Renderer {
         CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: 1), CGAffineTransform(a: 0, b: 1, c: 1, d: 0, tx: 0, ty: 0),
         CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 1, ty: 0),
     ]
-    private static let cannot = CollageError("A photo could not be prepared.")
+    static let cannot = CollageError("A photo could not be prepared.")
 
     static func color(_ hex: String) -> CGColor {
         let v = Int(hex.dropFirst(), radix: 16) ?? 0xFFFFFF
         return CGColor(srgbRed: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255, alpha: 1)
     }
 
+    /// What draws a photo into the unit square, y up.
+    private typealias Ink = (CGContext) throws -> Void
+    private static func ink(_ im: CGImage, _ orientation: Int = 1) -> Ink {
+        { ctx in
+            ctx.concatenate(upright[orientation])
+            ctx.draw(im, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+    }
+
     /// Draws one page with the origin at its bottom left; one unit is a millimeter.
-    private static func draw(_ c: Collage, page: Int, in ctx: CGContext, image: (Photo, Box) throws -> (CGImage, Int)) throws {
-        let size = c.settings.pageSize, boxes = c.layout(page).boxes
+    private static func draw(_ c: Collage, page: Int, in ctx: CGContext, photo: (Photo, Box) throws -> Ink) throws {
+        let size = c.settings.pageSize
         ctx.setFillColor(color(c.settings.color))
         ctx.fill(CGRect(x: 0, y: 0, width: size.w, height: size.h))
-        for (photo, b) in zip(c.photos(on: page), boxes) {
+        for p in c.placed(page, plan: c.plan(page), setter: Fonts.setter) {
             try autoreleasepool {
-                let f = LayoutEngine.frame(ratio: photo.ratio, photo.crop, w: b.w, h: b.h)
-                let (im, orientation) = try image(photo, f)
-                ctx.saveGState()
-                ctx.clip(to: CGRect(x: b.x, y: size.h - b.y - b.h, width: b.w, height: b.h))
-                ctx.translateBy(x: b.x + f.x, y: size.h - b.y - f.y - f.h)
-                ctx.scaleBy(x: f.w, y: f.h)
-                ctx.concatenate(upright[orientation])
-                ctx.draw(im, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-                ctx.restoreGState()
+                if let item = p.item.photo {
+                    let f = p.frame, b = p.box
+                    ctx.saveGState()
+                    defer { ctx.restoreGState() }
+                    ctx.clip(to: CGRect(x: b.x, y: size.h - b.y - b.h, width: b.w, height: b.h))
+                    ctx.translateBy(x: b.x + f.x, y: size.h - b.y - f.y - f.h)
+                    ctx.scaleBy(x: f.w, y: f.h)
+                    try photo(item, f)(ctx)
+                }
+                if let t = p.text { draw(t, height: size.h, in: ctx) }
             }
         }
     }
 
-    /// The pixels a photo needs on its long side to be `dpi` where it is drawn.
-    private static func side(_ f: Box, _ dpi: Int) -> Int { Int((max(f.w, f.h) / 25.4 * Double(dpi)).rounded(.up)) }
+    /// Draws text as text. One unit is a millimeter, y up, on a sheet `height` high.
+    static func draw(_ t: TextDraw, height: Double, in ctx: CGContext) {
+        let b = CGRect(x: t.box.x, y: height - t.box.y - t.box.h, width: t.box.w, height: t.box.h), k = TextSetter.point
+        ctx.saveGState()
+        defer { ctx.restoreGState() }
+        ctx.clip(to: b)
+        if !t.fill.isEmpty { ctx.setFillColor(color(t.fill)); ctx.fill(b) }
+        ctx.textMatrix = .identity
+        for l in t.lines where !l.runs.isEmpty {
+            ctx.saveGState()
+            ctx.translateBy(x: l.x, y: height - l.y)
+            ctx.scaleBy(x: k, y: k)
+            ctx.textPosition = .zero
+            CTLineDraw(Fonts.line(l), ctx)
+            ctx.restoreGState()
+        }
+    }
 
-    private static func jpegData(_ im: CGImage, quality: Double, dpi: Int? = nil) throws -> Data {
+    /// The pixels a photo needs on its long side to be `dpi` where it is drawn.
+    static func side(_ f: Box, _ dpi: Int) -> Int { Int((max(f.w, f.h) / 25.4 * Double(dpi)).rounded(.up)) }
+
+    static func jpegData(_ im: CGImage, quality: Double, dpi: Int? = nil) throws -> Data {
         try encoded(im, .jpeg, quality: quality, dpi: dpi)
     }
-    private static func encoded(_ im: CGImage, _ type: UTType, quality: Double = 1, dpi: Int? = nil) throws -> Data {
+    static func encoded(_ im: CGImage, _ type: UTType, quality: Double = 1, dpi: Int? = nil) throws -> Data {
         let out = NSMutableData()
         guard let d = CGImageDestinationCreateWithData(out, type.identifier as CFString, 1, nil) else { throw cannot }
         var options: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: quality]
@@ -97,21 +126,29 @@ enum Renderer {
 
     /// The photo for the PDF: its own JPEG or PNG data where possible (Core Graphics stores
     /// a JPEG's bytes as they are), else decoded. `dpi` 0 = never scaled.
-    private static func pdfImage(_ photo: Photo, _ f: Box, dpi: Int) throws -> (CGImage, Int) {
+    private static func pdfInk(_ photo: Photo, _ f: Box, dpi: Int) throws -> Ink {
         let kind = PhotoReader.kind(of: photo.data)
+        if kind == .svg {
+            // At its own size, scaled by the context: AppKit draws a 1 × 1 image as a picture.
+            return { ctx in
+                let w = Double(photo.ratio) * 1000
+                ctx.scaleBy(x: 1 / w, y: 1 / 1000)
+                try SVG.draw(photo.data, in: CGRect(x: 0, y: 0, width: w, height: 1000), ctx)
+            }
+        }
         func jpeg(_ data: Data) -> CGImage? {
             CGDataProvider(data: data as CFData).flatMap { CGImage(jpegDataProviderSource: $0, decode: nil, shouldInterpolate: true, intent: .defaultIntent) }
         }
         let smaller = dpi > 0 && Double(max(photo.width, photo.height)) > Double(side(f, dpi)) * 1.05
         if !smaller {
-            if kind == .jpeg, let clean = JPEG.withoutMetadata(photo.data), let im = jpeg(clean) { return (im, PhotoReader.orientation(photo.data)) }
-            if kind == .png, PhotoReader.orientation(photo.data) == 1,
-               let im = CGDataProvider(data: photo.data as CFData).flatMap({ CGImage(pngDataProviderSource: $0, decode: nil, shouldInterpolate: true, intent: .defaultIntent) }) { return (im, 1) }
+            if kind == .jpeg, let clean = JPEG.withoutMetadata(photo.data), let im = jpeg(clean) { return ink(im, PhotoReader.orientation(photo.data)) }
+            if kind == .png, photo.frames == 1, PhotoReader.orientation(photo.data) == 1,
+               let im = CGDataProvider(data: photo.data as CFData).flatMap({ CGImage(pngDataProviderSource: $0, decode: nil, shouldInterpolate: true, intent: .defaultIntent) }) { return ink(im) }
         }
-        guard let im = PhotoReader.scaled(photo.data, side: smaller ? side(f, dpi) : max(photo.width, photo.height)) else { throw cannot }
-        if kind?.isLossless == true { return (im, 1) }
+        guard let im = PhotoReader.scaled(photo.data, side: smaller ? side(f, dpi) : max(photo.width, photo.height), frame: photo.frame) else { throw cannot }
+        if kind?.isLossless == true { return ink(im) }
         guard let small = jpeg(try jpegData(im, quality: 0.95)) else { throw cannot }
-        return (small, 1)
+        return ink(small)
     }
 
     typealias Step = (Int) throws -> Void
@@ -125,7 +162,7 @@ enum Renderer {
             try step(page)
             ctx.beginPDFPage(nil)
             ctx.scaleBy(x: k, y: k)
-            try draw(c, page: page, in: ctx) { try pdfImage($0, $1, dpi: dpi) }
+            try draw(c, page: page, in: ctx) { try pdfInk($0, $1, dpi: dpi) }
             ctx.endPDFPage()
         }
         ctx.closePDF()
@@ -140,8 +177,9 @@ enum Renderer {
         ctx.interpolationQuality = .high
         ctx.scaleBy(x: Double(w) / size.w, y: Double(h) / size.h)
         try draw(c, page: page, in: ctx) { photo, f in
-            guard let im = PhotoReader.scaled(photo.data, side: min(max(photo.width, photo.height), side(f, dpi) * 2)) else { throw cannot }
-            return (im, 1)
+            let want = side(f, dpi), svg = PhotoReader.kind(of: photo.data) == .svg
+            guard let im = PhotoReader.scaled(photo.data, side: svg ? min(want, 10_000) : min(max(photo.width, photo.height), want * 2), frame: photo.frame) else { throw cannot }
+            return ink(im)
         }
         guard let im = ctx.makeImage() else { throw CollageError("The page is too large. Try a lower quality.") }
         return im
@@ -149,52 +187,6 @@ enum Renderer {
 
     static func imageData(_ c: Collage, page: Int, dpi: Int, type: UTType) throws -> Data {
         try encoded(image(c, page: page, dpi: dpi), type, quality: 0.95, dpi: dpi)
-    }
-
-    static func escape(_ s: String) -> String {
-        s.reduce(into: "") { out, ch in
-            if let v = ch.unicodeScalars.first?.value, "&<>\"'".contains(ch) { out += "&#\(v);" } else { out.append(ch) }
-        }
-    }
-
-    static func html(_ c: Collage, title: String, dpi: Int, step: Step = { _ in }) throws -> Data {
-        let size = c.settings.pageSize
-        func n(_ v: Double) -> String { String(format: "%.4f", locale: Locale(identifier: "en_US_POSIX"), v) }
-        func at(_ b: Box, _ w: Double, _ h: Double) -> String { "left:\(n(100 * b.x / w))%;top:\(n(100 * b.y / h))%;width:\(n(100 * b.w / w))%;height:\(n(100 * b.h / h))%" }
-        let css = "body{margin:0;padding:4vmin;background:#e9e9e9;display:grid;gap:4vmin;justify-items:center}"
-            + "section{position:relative;overflow:hidden;width:min(100%,calc(92vh*\(n(size.w / size.h))));aspect-ratio:\(n(size.w))/\(n(size.h));box-shadow:0 2px 14px #0003;print-color-adjust:exact;-webkit-print-color-adjust:exact}"
-            + "div{position:absolute;overflow:hidden}img{position:absolute;display:block;max-width:none}"
-            + "@page{size:\(n(size.w))mm \(n(size.h))mm;margin:0}@media print{body{display:block;padding:0;background:none}section{width:\(n(size.w))mm;height:\(n(size.h))mm;box-shadow:none;break-after:page;break-inside:avoid}section:last-child{break-after:auto}}"
-        var out = Data("""
-        <!doctype html>
-        <html lang="en">
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width,initial-scale=1">
-        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
-        <title>\(escape(title))</title>
-        <style>\(css)</style>
-
-        """.utf8)
-        var count = 0
-        for page in 0..<c.pageCount {
-            try step(page)
-            out.append(contentsOf: "<section style=\"background:\(c.settings.color)\">\n".utf8)
-            for (photo, b) in zip(c.photos(on: page), c.layout(page).boxes) {
-                try autoreleasepool {
-                    let f = LayoutEngine.frame(ratio: photo.ratio, photo.crop, w: b.w, h: b.h)
-                    guard let im = PhotoReader.scaled(photo.data, side: min(max(photo.width, photo.height), side(f, dpi))) else { throw cannot }
-                    let png = PhotoReader.kind(of: photo.data)?.isLossless == true
-                    let data = png ? try encoded(im, .png) : try jpegData(im, quality: 0.9)
-                    count += 1
-                    out.append(contentsOf: "<div style=\"\(at(b, size.w, size.h))\"><img alt=\"Photo \(count)\" style=\"\(at(f, b.w, b.h))\" src=\"data:image/\(png ? "png" : "jpeg");base64,".utf8)
-                    out.append(data.base64EncodedData())
-                    out.append(contentsOf: "\"></div>\n".utf8)
-                }
-            }
-            out.append(contentsOf: "</section>\n".utf8)
-        }
-        out.append(contentsOf: "</html>\n".utf8)
-        return out
     }
 
     /// "Trip.jpg" becomes "Trip 1.jpg", "Trip 2.jpg" when there are several pages.
@@ -211,7 +203,7 @@ enum Renderer {
         let files = files(format, pages: c.pageCount, to: url), at = dpi == 0 ? 300 : dpi
         switch format {
         case .pdf, .illustrator, .affinity: try pdf(c, title: title, dpi: dpi, step: step).write(to: url, options: .atomic)
-        case .html: try html(c, title: title, dpi: at, step: step).write(to: url, options: .atomic)
+        case .html: try WebPage.make(c, title: title, dpi: at, step: step).write(to: url, options: .atomic)
         case .jpeg, .png:
             for (page, file) in files.enumerated() {
                 try step(page)

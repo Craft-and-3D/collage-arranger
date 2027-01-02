@@ -1,0 +1,17 @@
+{
+  "about": "Lines of text and their characters from left to right as drawn, before brackets are mirrored (SPEC §5, Order). Worked out by hand from the Unicode Bidirectional Algorithm.",
+  "lines": [
+    { "text": "abc 12", "rtl": false, "drawn": "abc 12" },
+    { "text": "קיץ 2026", "rtl": true, "drawn": "2026 ץיק" },
+    { "text": "פתוח 08:00-16:30", "rtl": true, "drawn": "08:00-16:30 חותפ" },
+    { "text": "פתוח 08:00-16:30", "rtl": false, "drawn": "08:00-16:30 חותפ" },
+    { "text": "טל 04-123-4567; 50%", "rtl": true, "drawn": "50% ;04-123-4567 לט" },
+    { "text": "₪250 בלבד", "rtl": true, "drawn": "דבלב ₪250" },
+    { "text": "קנינו Fiat 500!", "rtl": true, "drawn": "!Fiat 500 ונינק" },
+    { "text": "קנינו Fiat 500!", "rtl": false, "drawn": "ונינק Fiat 500!" },
+    { "text": "ab (אב) 1", "rtl": false, "drawn": "ab (בא) 1" },
+    { "text": "אב (ab) גד!", "rtl": false, "drawn": "בא (ab) דג!" },
+    { "text": "אב (ab) גד!", "rtl": true, "drawn": "!דג )ab( בא" },
+    { "text": "في ٢٤ من", "rtl": true, "drawn": "نم ٢٤ يف" }
+  ]
+}

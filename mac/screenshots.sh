@@ -23,10 +23,22 @@ shot() { # name, file or "", KEY=value…
   [[ -n $id ]] && screencapture -x -o -l"$id" "$OUT/$name.png" || { echo "no window for $name"; screencapture -x "$OUT/$name-screen.png"; }
   pkill -x CollageArranger; sleep 1
 }
+ALBUM=/tmp/Album.collage; python3 "$HERE/../tools/make-album.py" $ALBUM
 shot empty ""
 shot light "$DOC" COLLAGE_APPEARANCE=light
-shot dark "$DOC" COLLAGE_APPEARANCE=dark COLLAGE_OPEN_PANEL=spacing
+shot layout "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SHEET=3 COLLAGE_OPEN_PANEL=layout
+shot alternating "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SHEET=2 COLLAGE_OPEN_PANEL=layout COLLAGE_MORE=1
+shot page-bar "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SHEET=4
+shot page "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SHEET=4 COLLAGE_OPEN_PANEL=page
+shot text "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SELECT=${TEXT_ITEM:-1}
+shot still "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SELECT=7
+shot sheet3 "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SHEET=3
+shot caption-style "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_MORE=1 COLLAGE_SELECT=${STYLED_ITEM:-10}
+shot caption "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SELECT=${PHOTO_ITEM:-9}
+shot dark "$ALBUM" COLLAGE_APPEARANCE=dark COLLAGE_SHEET=2 COLLAGE_OPEN_PANEL=layout
+WORDS=/tmp/Languages.collage; python3 "$HERE/../tools/make-languages.py" $WORDS
+shot languages "$WORDS" COLLAGE_APPEARANCE=light
+WAYS=/tmp/Directions.collage; python3 "$HERE/../tools/make-directions.py" $WAYS
+shot text-rtl "$WAYS" COLLAGE_APPEARANCE=light COLLAGE_SELECT=6
 shot sheet "$DOC" COLLAGE_APPEARANCE=light COLLAGE_OPEN_PANEL=sheet
-shot layout "$DOC" COLLAGE_APPEARANCE=light COLLAGE_OPEN_PANEL=layout
-shot photo "$DOC" COLLAGE_APPEARANCE=light COLLAGE_SELECT=2
 ls -la "$OUT"
