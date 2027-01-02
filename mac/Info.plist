@@ -13,6 +13,8 @@
 	<key>CFBundleExecutable</key><string>CollageArranger</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundleIconName</key><string>AppIcon</string>
+	<!-- The app's own accent color; someone who chose an accent color in System Settings keeps theirs. -->
+	<key>NSAccentColorName</key><string>AccentColor</string>
 	<key>CFBundleIdentifier</key><string>com.tombigel.CollageArranger</string>
 	<key>CFBundleName</key><string>Collage Arranger</string>
 	<key>CFBundlePackageType</key><string>APPL</string>

@@ -29,11 +29,11 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Info.plist "$APP/Contents/Info.plist"
 # What both apps share: the arrangements, and the fonts with their licenses.
 cp -R ../layouts.json ../fonts.json ../fonts "$APP/Contents/Resources/"
-# App icon, once it exists: an Icon Composer file compiled by actool.
+# The app icon (an Icon Composer file) and the accent color, compiled by actool.
 if [[ -d Resources/AppIcon.icon ]]; then
   # Absolute paths: actool's helper can resolve relative ones against another folder.
-  xcrun actool "$PWD/Resources/AppIcon.icon" --compile "$PWD/$APP/Contents/Resources" --platform macosx \
-    --minimum-deployment-target 14.0 --app-icon AppIcon \
+  xcrun actool "$PWD/Resources/AppIcon.icon" "$PWD/Resources/Assets.xcassets" --compile "$PWD/$APP/Contents/Resources" --platform macosx \
+    --minimum-deployment-target 14.0 --app-icon AppIcon --accent-color AccentColor \
     --output-partial-info-plist "$PWD/build/icon-partial.plist" >/dev/null
 fi
 swiftc -O -swift-version 5 -target arm64-apple-macos14 -o build/collage-arm64 "${SOURCES[@]}"
