@@ -61,10 +61,10 @@ expect "launched with 3 files" "3 $WORD"
 open -a "$APP" "$DIR"/{d.heic,e.tiff}
 expect "2 more go into a new window" "2 $WORD, 3 $WORD"
 open -a "$APP" "$PROJECT"
-expect "a project opens as itself" "2 $WORD, 3 $WORD, 9 $WORD"
+expect "a project opens as itself" "11 $WORD, 2 $WORD, 3 $WORD"
 quit
 open -F -a "$APP" "$PROJECT"
-expect "launched with a project" "9 $WORD"
+expect "launched with a project" "11 $WORD"
 quit
 open -F -a "$APP"; sleep 6
 open -a "$APP" "$DIR"/{a.svg,b.png,c.jpg,d.heic,e.tiff}
