@@ -136,14 +136,14 @@ extension Color {
 
     /// Behind the sheet: in dark mode clearly darker than the sidebar and the bars.
     static let canvas = Color(nsColor: NSColor(name: "canvas") { a in
-        a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 0.10, alpha: 1) : .underPageBackgroundColor
+        a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(srgbRed: 0.110, green: 0.094, blue: 0.106, alpha: 1) : NSColor(srgbRed: 0.945, green: 0.922, blue: 0.937, alpha: 1)
     })
 
     /// The floating bars (bottom bar, zoom): in dark mode lighter than the canvas.
     static let floatingSurface = Color(nsColor: NSColor(name: "floatingSurface") { a in
         // Fully opaque when Reduce Transparency is on.
         let opaque = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
-        return a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 0.20, alpha: opaque ? 1 : 0.96) : NSColor(white: 1, alpha: opaque ? 1 : 0.9)
+        return a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(srgbRed: 0.204, green: 0.188, blue: 0.200, alpha: opaque ? 1 : 0.96) : NSColor(white: 1, alpha: opaque ? 1 : 0.9)
     })
 }
 

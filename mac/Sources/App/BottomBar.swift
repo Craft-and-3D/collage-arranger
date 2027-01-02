@@ -424,9 +424,9 @@ private struct AlternatingRow: View {
                     .help("Remove").accessibilityLabel("Remove alternating layout \(index + 1)")
             }
             Picker("Alternating layout \(index + 1)", selection: Binding(get: { line.wrappedValue.layout.kind }, set: { line.wrappedValue.layout = line.wrappedValue.layout.changed(to: $0) })) {
-                ForEach(LayoutMode.flows, id: \.self) { Text(SheetLayout(mode: $0).name).tag(SheetLayout(mode: $0).kind) }
+                ForEach(LayoutMode.flows, id: \.self) { LayoutLabel(layout: SheetLayout(mode: $0)).tag(SheetLayout(mode: $0).kind) }
                 Divider()
-                ForEach(Arrangement.all) { a in Text(a.name).tag("places:" + a.id) }
+                ForEach(Arrangement.all) { a in LayoutLabel(layout: SheetLayout(mode: .places, places: a.id)).tag("places:" + a.id) }
             }
             .labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -561,13 +561,43 @@ private struct LayoutIcon: View {
     let layout: SheetLayout
     var body: some View {
         Canvas { ctx, size in
-            let s = Settings(width: size.width, height: size.height, gap: 2, margin: 0)
-            let sample = [0.9, 1.6, 1.1, 0.8, 1.4, 1.2], l = SheetLayout(mode: layout.mode, strips: layout.mode == .justified ? 2 : layout.mode == .places ? 0 : 3, places: layout.places)
-            for b in LayoutEngine.plan(s, l, ratios: Array((sample + sample).prefix(layout.arrangement?.cells.count ?? 6))).boxes {
-                ctx.fill(Path(roundedRect: CGRect(x: b.x, y: b.y, width: b.w, height: b.h), cornerRadius: 1), with: .foreground)
-            }
+            for box in Self.boxes(layout, size, gap: 2) { ctx.fill(Path(roundedRect: box, cornerRadius: 1), with: .foreground) }
         }
         .accessibilityHidden(true)
+    }
+
+    static func boxes(_ layout: SheetLayout, _ size: CGSize, gap: Double) -> [CGRect] {
+        let s = Settings(width: size.width, height: size.height, gap: gap, margin: 0)
+        let sample = [0.9, 1.6, 1.1, 0.8, 1.4, 1.2], l = SheetLayout(mode: layout.mode, strips: layout.mode == .justified ? 2 : layout.mode == .places ? 0 : 3, places: layout.places)
+        return LayoutEngine.plan(s, l, ratios: Array((sample + sample).prefix(layout.arrangement?.cells.count ?? 6))).boxes.map { CGRect(x: $0.x, y: $0.y, width: $0.w, height: $0.h) }
+    }
+
+    /// The same drawings for menus, which take images only. Templates, so the menu colors them like its text, also in the highlighted row.
+    @MainActor static let images: [String: NSImage] = {
+        let all = LayoutMode.flows.map { SheetLayout(mode: $0) } + Arrangement.all.map { SheetLayout(mode: .places, places: $0.id) }
+        return Dictionary(uniqueKeysWithValues: all.map { l in
+            // 4 pt of room on the right: the closed button puts the name right against the image.
+            let image = NSImage(size: NSSize(width: 24, height: 16), flipped: true) { _ in
+                NSColor.black.setFill()
+                for b in boxes(l, CGSize(width: 20, height: 16), gap: 1.5) {
+                    // Edges on half points, which are whole pixels on a Retina screen.
+                    let x = (b.minX * 2).rounded() / 2, y = (b.minY * 2).rounded() / 2
+                    NSBezierPath(roundedRect: NSRect(x: x, y: y, width: (b.maxX * 2).rounded() / 2 - x, height: (b.maxY * 2).rounded() / 2 - y), xRadius: 0.75, yRadius: 0.75).fill()
+                }
+                return true
+            }
+            image.isTemplate = true
+            return (l.kind, image)
+        })
+    }()
+}
+
+/// A layout's drawing and name, for a menu.
+private struct LayoutLabel: View {
+    let layout: SheetLayout
+    var body: some View {
+        Label { Text(layout.name) } icon: { if let image = LayoutIcon.images[layout.kind] { Image(nsImage: image) } }
+            .labelStyle(.titleAndIcon)
     }
 }
 

@@ -70,11 +70,13 @@ final class DocumentStatus {
 
 struct DocumentTitleView: View {
     let status: DocumentStatus
+    /// A longer name is cut with an ellipsis.
+    var nameWidth = Double.infinity
 
     var body: some View {
         Button { status.rename() } label: {
             HStack(spacing: 6) {
-                Text(status.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                AtMost(width: nameWidth) { Text(status.name).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle) }
                 Image(systemName: "pencil").font(.system(size: 11)).foregroundStyle(.secondary)
                 Text(stateText).font(.system(size: 11)).foregroundStyle(stateColor)
                     .contentTransition(.opacity)
@@ -104,6 +106,19 @@ struct DocumentTitleView: View {
         case .edited: return "Edited"
         case .saved: return "Saved"
         }
+    }
+}
+
+/// Its one view at its own width, or narrower if that is more than `width`. (A toolbar
+/// gives its items all they ask for, so `frame(maxWidth:)` isn't enough.)
+private struct AtMost: Layout {
+    let width: Double
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        subviews.first?.sizeThatFits(ProposedViewSize(width: min(width, proposal.width ?? .infinity), height: proposal.height)) ?? .zero
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 
