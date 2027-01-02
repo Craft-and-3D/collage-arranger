@@ -35,6 +35,10 @@ struct CollageWindow: View {
             .fileImporter(isPresented: $importing, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in
                 if case .success(let urls) = result { add(urls: urls) }
             }
+            .takesOpenedFiles(empty: fileURL == nil && document.collage.items.isEmpty && model.busy == nil) { urls in
+                add(urls: urls)
+                window?.makeKeyAndOrderFront(nil)
+            }
             .focusedSceneValue(\.windowActions, actions)
             .onAppear {
                 model.messages = document.problems

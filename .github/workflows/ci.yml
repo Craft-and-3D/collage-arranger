@@ -22,6 +22,10 @@ jobs:
         with: { persist-credentials: false }
       - run: BUILD_ONLY=1 ./mac/build.sh
       - run: ditto -c -k --keepParent mac/build/CollageArranger.app CollageArranger.zip
+      - run: |
+          ./mac/Tests/open-with.sh $PWD/shots || R=1
+          for p in shots/*.png; do sips -s format jpeg -s formatOptions 50 -Z 900 $p --out shot.jpg >/dev/null; echo "PICTURE $(basename $p .png) $(base64 -i shot.jpg | tr -d '\n')"; done
+          exit ${R:-0}
       - uses: actions/upload-artifact@v4
         with: { name: CollageArranger-unsigned, path: CollageArranger.zip, retention-days: 7 }
       - run: ./mac/screenshots.sh screenshots

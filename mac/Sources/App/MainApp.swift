@@ -12,10 +12,13 @@ enum Links {
 }
 
 struct MainApp: App {
+    @NSApplicationDelegateAdaptor(OpenFilesDelegate.self) private var openFiles
+
     init() {
         // Start with an empty collage, not the Open dialog.
         UserDefaults.standard.register(defaults: ["NSShowAppCentricOpenPanelInsteadOfUntitledFile": false])
         KeyboardFocus.shared.start()
+        FilesToOpen.shared.documentTypes = CollageDocument.readableContentTypes
         // COLLAGE_APPEARANCE=light|dark, for screenshots.
         if let name = ProcessInfo.processInfo.environment["COLLAGE_APPEARANCE"] {
             DispatchQueue.main.async { NSApplication.shared.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua) }
