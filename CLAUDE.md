@@ -4,6 +4,7 @@
 - This repository is public. The web app's code is private: never commit it here.
 - Collage Arranger is small on purpose: drop photos, adjust, print or export. Question every new setting.
 - The look follows Repeat & Crop (same author): the web app's toolbar, grouped left panel and floating pill; the Mac app's floating bar with panels.
+- The colors are its own, never Repeat & Crop's green and coral (Tom): berry #8c2a63, a yellow tile in the logo, faintly pink grays. Web: the variables at the top of `style.css`; site: `site.css`; Mac: `mac/Resources/Assets.xcassets` (accent) and `Color.canvas`.
 - Text is measured with the fonts in `fonts/` and no kerning, so lines break the same in both apps. Don't update a font without running `tools/make-sheets.py`.
 - CI prints the Mac app's pictures and an album's exports to its log when a commit message has `[pictures]`.
 - Photos never leave the device. The web app's CSP has `connect-src 'none'`; keep it. Its only outside request is the visit counter's image, as in Repeat & Crop.
