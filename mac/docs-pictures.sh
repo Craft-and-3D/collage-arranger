@@ -27,7 +27,4 @@ shot window "$SUMMER"
 shot sheet "$SUMMER" COLLAGE_OPEN_PANEL=sheet
 shot spacing "$SUMMER" COLLAGE_OPEN_PANEL=spacing
 shot layout "$ALBUM" COLLAGE_SHEET=2 COLLAGE_OPEN_PANEL=layout
-shot page "$ALBUM" COLLAGE_SHEET=4 COLLAGE_OPEN_PANEL=page
-shot text "$ALBUM" COLLAGE_SELECT=1 COLLAGE_OPEN_PANEL=photo
-shot caption "$ALBUM" COLLAGE_SELECT=10 COLLAGE_OPEN_PANEL=photo
 ls -la "$OUT"

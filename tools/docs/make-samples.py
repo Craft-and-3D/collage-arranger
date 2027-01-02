@@ -41,8 +41,8 @@ write("Summer", [photo("dunes"), title, photo("arches"), photo("sea"), photo("fe
 story = text("#fbeee2", block("h1", "amatic-sc", 92, run("Summer by the sea", True), color="#8c2a63"),
     block("p", "eb-garamond", 30, run("Two weeks, "), run("three", italic=True), run(" towns and one "), run("very", True, True, "#c0392b"), run(" old car.")),
     block("p", "eb-garamond", 30, run("We came home with forty-one shells, sand in everything and "), run("a boat we can’t park", italic=True), run(".")))
-words = text("#e4efe9", block("h2", "noto-sans", 46, run("Summer", True), color="#146450"),
-    block("p", "noto-sans", 28, run("صيف · Καλοκαίρι · קיץ")), block("p", "noto-sans", 28, run("夏 · 여름 · गर्मी · Лето")))
+words = text("#e4efe9", block("h2", "noto-sans", 64, run("Summer", True), color="#146450"),
+    block("p", "noto-sans", 38, run("صيف · Καλοκαίρι · קיץ")), block("p", "noto-sans", 38, run("夏 · 여름 · गर्मी · Лето")))
 write("Album", [story,
     photo("lighthouse"), photo("beach"), photo("icecream"), photo("car"),
     photo("sea"), photo("shell"), photo("dunes"), photo("balloon"),

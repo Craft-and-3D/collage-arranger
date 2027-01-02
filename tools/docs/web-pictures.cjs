@@ -53,10 +53,10 @@ const SUMMER = path.join(__dirname, "Summer.collage"), ALBUM = path.join(__dirna
     async [`empty-${look}`]() { const p = await open(look); await p.screenshot({ path: `${out}/web-empty-${look}.png` }); },
     async [`export-${look}`]() { const p = await open(look, SUMMER); await p.click("#export"); await p.waitForTimeout(300); await around(p, "#export-menu", `web-export-${look}`, 24); },
     async [`moves-${look}`]() {
-      const p = await open(look, SUMMER), view = async (n) => { const b = await p.locator("#paper-view").boundingBox(); await p.screenshot({ path: `${out}/web-${n}-${look}.png`, clip: { x: b.x - 60, y: b.y - 16, width: b.width + 120, height: 470 } }); };
+      const p = await open(look, SUMMER), view = async (n) => { const b = await p.locator("#paper-view").boundingBox(); await p.screenshot({ path: `${out}/web-${n}-${look}.png`, clip: { x: b.x - 60, y: b.y - 16, width: b.width + 120, height: 410 } }); };
       const e = await mid(p.locator('[data-key^="edge:"], .divider:not(.full)').nth(2)); await p.mouse.move(...e); await p.mouse.down(); await p.mouse.move(e[0], e[1] + 34, { steps: 6 }); await p.waitForTimeout(200); await view("border"); await p.mouse.up(); await p.click("#undo");
       const a = await mid(p.locator(".tile").nth(0)), b = await mid(p.locator(".tile").nth(4)); await p.mouse.move(...a); await p.mouse.down(); await p.mouse.move(b[0] - 20, b[1] - 20, { steps: 8 }); await p.waitForTimeout(250); await view("swap"); await p.keyboard.press("Escape"); await p.mouse.up();
-      const q = await open(look, SUMMER); await q.locator(".tile").nth(2).dblclick(); await q.locator("#crop-zoom").fill("1.6"); await q.waitForTimeout(250); await q.screenshot({ path: `${out}/web-crop-${look}.png`, clip: { x: 300, y: 50, width: 980, height: 770 } });
+      const q = await open(look, SUMMER); await q.locator('.tile[aria-label*="tulips"]').dblclick(); await q.locator("#crop-zoom").fill("1.6"); await q.waitForTimeout(250); const c = await q.locator("#paper-view").boundingBox(); await q.screenshot({ path: `${out}/web-crop-${look}.png`, clip: { x: c.x - 60, y: 410, width: c.width + 120, height: 410 } });
     },
     async [`layout-${look}`]() {
       const p = await open(look, ALBUM, tall); await go(p, 2);
