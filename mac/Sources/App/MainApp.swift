@@ -37,6 +37,7 @@ struct MainApp: App {
 
         Window("Keyboard Shortcuts", id: "shortcuts") { ShortcutsView().keyboardFocusRings() }
             .windowResizability(.contentSize)
+            .notAtLaunch()
     }
 }
 
