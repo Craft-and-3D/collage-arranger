@@ -574,9 +574,10 @@ private struct LayoutIcon: View {
     @MainActor static let images: [String: NSImage] = {
         let all = LayoutMode.flows.map { SheetLayout(mode: $0) } + Arrangement.all.map { SheetLayout(mode: .places, places: $0.id) }
         return Dictionary(uniqueKeysWithValues: all.map { l in
-            let image = NSImage(size: NSSize(width: 20, height: 16), flipped: true) { rect in
+            // 4 pt of room on the right: the closed button puts the name right against the image.
+            let image = NSImage(size: NSSize(width: 24, height: 16), flipped: true) { _ in
                 NSColor.black.setFill()
-                for b in boxes(l, rect.size, gap: 1.5) {
+                for b in boxes(l, CGSize(width: 20, height: 16), gap: 1.5) {
                     // Edges on half points, which are whole pixels on a Retina screen.
                     let x = (b.minX * 2).rounded() / 2, y = (b.minY * 2).rounded() / 2
                     NSBezierPath(roundedRect: NSRect(x: x, y: y, width: (b.maxX * 2).rounded() / 2 - x, height: (b.maxY * 2).rounded() / 2 - y), xRadius: 0.75, yRadius: 0.75).fill()
