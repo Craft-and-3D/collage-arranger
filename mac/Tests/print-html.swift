@@ -46,10 +46,12 @@ import WebKit
         exit(bad == 0 ? 0 : 1)
     }
 }
-let args = CommandLine.arguments
-NSApplication.shared.setActivationPolicy(.accessory)
-let printer = Printer(URL(fileURLWithPath: args[2]), Array(args.dropFirst(3)))
-let page = URL(fileURLWithPath: args[1])
-printer.view.loadFileURL(page, allowingReadAccessTo: page)
-DispatchQueue.main.asyncAfter(deadline: .now() + 60) { print("Printing took too long"); exit(1) }
-NSApplication.shared.run()
+MainActor.assumeIsolated {
+    let args = CommandLine.arguments
+    NSApplication.shared.setActivationPolicy(.accessory)
+    let printer = Printer(URL(fileURLWithPath: args[2]), Array(args.dropFirst(3)))
+    let page = URL(fileURLWithPath: args[1])
+    printer.view.loadFileURL(page, allowingReadAccessTo: page)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 60) { print("Printing took too long"); exit(1) }
+    NSApplication.shared.run()
+}
