@@ -16,7 +16,7 @@ Lengths are millimeters, measured from the top left of the sheet. Font sizes are
 | `paper.gap` | 0 to 10 | 2 |
 | `paper.margin` | 0 to 20 | 6 |
 | `paper.color` | `#rrggbb` | `#ffffff` |
-| `captions` | how captions look: `font`, `size` (5 to 36), `align`, `dir`, `color` (§5) | `noto-sans`, 9, `center`, `auto`, `#333333` |
+| `captions` | how captions look: `font`, `size` (5 to 36), `align`, `dir`, `color` (§5), and `fill`, the color behind them (`#rrggbb`, or empty for none) | `noto-sans`, 9, `center`, `auto`, `#333333`, none |
 
 A **layout** is one of:
 
@@ -31,7 +31,7 @@ A **layout** is one of:
 An **item** is a photo or a text block.
 
 - A photo has its shape `r` (width ÷ height as shown, after its EXIF orientation), its crop `zoom` (1 to 4, default 1), `x` and `y` (0 to 1, default 0.5), a `caption` (up to 1,000 characters, default none), which looks as `captions` says or has a look of its own, and `frame` (§6).
-- A text block has 1 to 50 `blocks` of text (§5, up to 5,000 characters together), `fit` (`shrink` or `cut`) and `fill` (`#rrggbb`, or empty for none, the default). For layout its shape is `r` = 1.5. A text block with no text keeps its place empty.
+- A text block has 1 to 50 `blocks` of text (§5, up to 5,000 characters together), `fit` (`shrink` or `cut`), `fill` (`#rrggbb`, or empty for none, the default) and `border` (§5, default none). For layout its shape is `r` = 1.5. A text block with no text keeps its place empty.
 
 ## 2. Sheets
 
@@ -105,6 +105,8 @@ A photo with a caption gives up the bottom of its box. In a box `w` wide and `h`
 3. The caption takes that, but never more than 0.4 × `h`. The photo's box is what is left above it. In `lanes` the photo's box also narrows to `its new height × r`, centered, so the photo stays whole.
 4. The caption's own box is the bottom part less 1.5 mm at its top. Its text is fitted to that box (§5) with `shrink`, and starts at the top.
 
+A caption with a `fill` has 1.5 mm around its text on every side: in step 1 it is broken to `w` − 3 mm and needs 1.5 mm more, and in step 4 its text goes in the bottom part less 1.5 mm on each side. The color covers the whole bottom part, so it touches the photo. Where `w` is under 15 mm, `w / 10` takes the place of the 1.5 mm at the left and right.
+
 ## 4. Crop
 
 A photo covers its box. Its full drawn size is `W = max(w, h × r) × zoom`, `H = W / r`, placed at `((w − W) × x, (h − H) × y)` inside the box, and clipped to it.
@@ -144,7 +146,39 @@ One that isn't there either counts as 1 em, and is drawn with a system font. A z
 
 To cut, leave out the first line that ends below the box and all after it, but never the first line.
 
-**A text block** is fitted to its place less padding on each side: the smallest of 3 mm, `w / 10` and `h / 10`. The lines together are centered in the height. `fill` colors the whole box. Nothing is drawn outside the box.
+**A text block** is fitted to its place less padding on each side: the smallest of 3 mm, `w / 10` and `h / 10`. The lines together are centered in the height. `fill` colors the whole box, to the outer edge of the border. Nothing is drawn outside the box.
+
+**A border** belongs to a text block only. It has
+
+- `width`: 0 to 10 mm. 0 draws no line, and the corners still shape the `fill`.
+- `style`: `solid`, `dashed`, `dotted` or `double`.
+- `color`: `#rrggbb`.
+- `corner`: `square`, `round`, `squircle`, `bevel`, `scoop` or `notch`, the keywords of CSS `corner-shape`, the same at all four corners.
+- `radius`: 0 to 100 mm, the size of the corners, as CSS `border-radius`. It has no effect with `square`.
+
+In a box whose shorter side is `s`, the line is `b` = the smaller of `width` and `s / 10`. The corners are `R` = the smaller of `radius` and `s` × the corner's *most* below.
+
+| `corner` | Most | `c` | Outline in the corner, an `R` × `R` square |
+|---|---|---|---|
+| `square` | 0 | 0 | none |
+| `round` | 0.5 | 1 − 2^(−1/2) | a quarter circle |
+| `squircle` | 0.5 | 1 − 2^(−1/4) | a quarter of `x⁴ + y⁴ = R⁴` |
+| `bevel` | 0.4 | 1/2 | a straight line |
+| `scoop` | 0.25 | 2^(−1/2) | a quarter circle around the box's corner, curving in |
+| `notch` | 0.25 | 1 | the square is left out |
+
+The line lies inside the outline and is `b` thick everywhere. The outline `d` inside the box's has its sides moved in by `d`, and its corners are
+
+- `round`, `squircle`, `bevel`: the same shape, of size `R − d × (1 − 2^(−1/2)) / c`, or square when that is not above 0;
+- `scoop`, `notch`: the same shape around the box's own corner, of size `R + d`.
+
+With `R` = 0 every corner is square.
+
+- `solid` fills between the outlines at 0 and `b`.
+- `double` fills between those at 0 and `b / 3`, and between those at `2b / 3` and `b`.
+- `dashed` has dashes `2b` long, about `b` apart. `dotted` has round dots `b` wide, about `b` apart. Both follow the outline at `b / 2`, `b` wide. With square corners each side is on its own: `n = floor((L + b) / 3b + 0.5)` dashes on a side `L` long, the first and last touching the ends of the box, or `floor((L − b) / 2b + 0.5)` equal steps from the dot in one corner to the dot in the next. Else the whole outline, `L` long, has `floor(L / 3b + 0.5)` dashes or `floor(L / 2b + 0.5)` dots, evenly, from the start of the top side and clockwise.
+
+The text's padding with a border is `b` + the larger of `R × c` and the padding above, so that no corner cuts into the text.
 
 ## 6. SVG and animated images
 
@@ -167,14 +201,14 @@ A `.collage` file is a ZIP with `project.json` and the original photos in `photo
   "items": [
     { "type": "photo", "file": "photos/0001.jpg", "name": "Beach.jpg", "zoom": 1, "x": 0.5, "y": 0.5, "frame": 0,
       "caption": { "runs": [ { "text": "The " }, { "text": "beach", "bold": true } ], "style": { "font": "rubik", "size": 11, "align": "left", "dir": "auto", "color": "#333333" } } },
-    { "type": "text", "fit": "shrink", "fill": "", "blocks": [
+    { "type": "text", "fit": "shrink", "fill": "", "border": { "width": 1, "style": "solid", "color": "#333333", "corner": "round", "radius": 4 }, "blocks": [
       { "kind": "h1", "font": "amatic-sc", "size": 48, "align": "center", "dir": "auto", "color": "#333333", "runs": [ { "text": "Summer", "bold": true } ] } ] }
   ],
   "dividers": { "1|masonry|9|0|21000|29700|200|600|15000": { "band1": 4.5 } }
 }
 ```
 
-`caption` and `frame` may be left out. A caption without styles can be just its text, `"caption": "The beach"`; `style` is there when it has a look of its own. In a run `bold`, `italic` and `color` may be left out. Everything else above is required, except `alternating`, `sheets` and `dividers`.
+`caption` and `frame` may be left out. A caption without styles can be just its text, `"caption": "The beach"`; `style` is there when it has a look of its own. In a run `bold`, `italic` and `color` may be left out. `border` is there only when the text has one, with all five of its settings. `fill` in `captions` or in a caption's `style` is there only when there is a color. Everything else above is required, except `alternating`, `sheets` and `dividers`.
 
 **Version 1** files have only a `layout`, `masonry` or `justified`, and `photos` (version 2's photos without `type`) in place of `items`. They always open. A writer uses version 1 when the collage needs nothing newer: one `masonry` or `justified` layout, nothing in `alternating` or `sheets`, only photos, no captions or stills other than 0, no SVG, and the default caption style. So older copies of the app open what they can show.
 
@@ -191,5 +225,5 @@ Readers treat the file as untrusted: at most 500 items, 1 GB in all, 100 MB and 
 
 - **PDF**: one page per sheet at the exact paper size. Every photo is its own image object inside its own clipping path, uncropped, so design apps can edit the crop. A JPEG is embedded as is, without its metadata (camera, place), with its color profile. Nothing is resampled unless a dpi is chosen. Text is real text with its font embedded, colors and styles included. A font file over 1 MB (the Chinese, Japanese and Korean ones) is cut down to the characters used, here and in HTML. An SVG is drawn as vectors where the app can, else as a picture at 600 dpi.
 - **Image**: one PNG or JPEG per sheet at the chosen dpi.
-- **HTML**: one file that needs no other file or network, and prints at the paper size. Sheets are laid out with CSS grid (`lanes` with `display: grid-lanes` where the browser has it), text is real text in `h1`, `h2`, `h3`, `p` and `figcaption`, SVGs stay SVG and animations play, except for readers who ask for less motion.
+- **HTML**: one file that needs no other file or network, and prints at the paper size, with its background colors also when the browser's own setting for printing backgrounds is off (`print-color-adjust: exact`). Borders are CSS borders with `border-radius` and `corner-shape`; the browser spaces their dashes and dots, and one without `corner-shape` shows round corners for every corner but `square`. Sheets are laid out with CSS grid (`lanes` with `display: grid-lanes` where the browser has it), text is real text in `h1`, `h2`, `h3`, `p` and `figcaption`, SVGs stay SVG and animations play, except for readers who ask for less motion.
 - **AF and AI**: only Affinity and Illustrator write these. Collage Arranger gives them the PDF above and never names another format `.af` or `.ai`.

@@ -18,6 +18,7 @@ struct TextDraw: Equatable, Sendable {
     }
     var box: Box
     var fill: String
+    var border: Border?
     var kinds: [BlockKind]
     var lines: [Line]
     var scale: Double
@@ -208,25 +209,31 @@ struct TextSetter {
     }
 
     func block(_ t: TextBlock, in b: Box) -> TextDraw {
-        let pad = min(3, b.w / 10, b.h / 10)
-        return set(t.parts, t.fit, box: b, inner: Box(x: b.x + pad, y: b.y + pad, w: b.w - 2 * pad, h: b.h - 2 * pad), fill: t.fill, top: false)
+        let pad = t.border.map { BorderShape($0, in: b).padding } ?? Border.plainPadding(b)
+        var out = set(t.parts, t.fit, box: b, inner: Box(x: b.x + pad, y: b.y + pad, w: b.w - 2 * pad, h: b.h - 2 * pad), fill: t.fill, top: false)
+        out.border = t.border
+        return out
     }
 
     /// Gives the bottom of each captioned photo's box to its caption.
     func captions(_ boxes: [Box], captions: [Caption], ratios: [Double], look: TextLook, lanes: Bool) -> [(box: Box, caption: TextDraw?)] {
         let parts = captions.map { TextPart(look: $0.look ?? look, runs: $0.runs) }
-        let need = zip(boxes, parts).map { b, p -> Double in
+        // A color behind a caption goes up to the photo, with the same space on the other sides of the text.
+        let sides = zip(boxes, parts).map { b, p in p.look.fill.isEmpty ? 0 : min(1.5, b.w / 10) }
+        let need = boxes.indices.map { i -> Double in
+            let b = boxes[i], p = parts[i]
             guard !p.words.isEmpty else { return 0 }
             let em = p.look.size * Self.point
-            return 1.5 + Self.leading * em * Double(rows(words(p), em: em, width: b.w).count)
+            return (p.look.fill.isEmpty ? 1.5 : 3) + Self.leading * em * Double(rows(words(p), em: em, width: b.w - 2 * sides[i]).count)
         }
         return boxes.indices.map { i in
             let b = boxes[i]
             guard need[i] > 0 else { return (b, nil) }
             let mates = boxes.indices.filter { need[$0] > 0 && abs(boxes[$0].y - b.y) <= 0.01 && abs(boxes[$0].h - b.h) <= 0.01 }
             let c = min(mates.map { need[$0] }.max()!, 0.4 * b.h), h = b.h - c, w = lanes ? h * ratios[i] : b.w
-            let under = Box(x: b.x, y: b.y + h + 1.5, w: b.w, h: max(0, c - 1.5))
-            return (Box(x: b.x + (b.w - w) / 2, y: b.y, w: w, h: h), set([parts[i]], .shrink, box: under, inner: under, fill: "", top: true))
+            let fill = parts[i].look.fill, under = Box(x: b.x + sides[i], y: b.y + h + 1.5, w: b.w - 2 * sides[i], h: max(0, c - (fill.isEmpty ? 1.5 : 3)))
+            let whole = fill.isEmpty ? under : Box(x: b.x, y: b.y + h, w: b.w, h: c)
+            return (Box(x: b.x + (b.w - w) / 2, y: b.y, w: w, h: h), set([parts[i]], .shrink, box: whole, inner: under, fill: fill, top: true))
         }
     }
 }

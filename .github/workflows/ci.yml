@@ -13,6 +13,9 @@ jobs:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - run: COLLAGE_OUT=$PWD/out ./mac/Tests/run.sh
+      # Safari's engine must print the colors behind texts with its own setting for backgrounds off.
+      - run: swift mac/Tests/print-html.swift out/borders.html out/borders-webkit.pdf 0.18,0.146=#fde8cf 0.11,0.577=#dfeee6 0.574,0.583=#1f4e5f
+        timeout-minutes: 3
       - if: contains(github.event.head_commit.message, '[pictures]')
         run: tar czf - -C out . | base64 | tr -d '\n' | fold -w 60000 | sed 's/^/EXPORTS /'
   app:

@@ -21,13 +21,32 @@ struct TextRun: Equatable, Sendable {
     var style = TextStyle()
 }
 /// One of each for a whole block or caption.
-struct TextLook: Equatable, Codable, Sendable {
+struct TextLook: Equatable, Sendable {
     var font = "noto-sans"
     var size = 18.0
     var align = TextAlign.center
     var dir = TextFlow.auto
     var color = "#333333"
+    /// Captions only: the color behind them, or empty for none.
+    var fill = ""
     static let caption = TextLook(size: 9)
+}
+extension TextLook: Codable {
+    private enum Key: CodingKey { case font, size, align, dir, color, fill }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: Key.self)
+        self.init(font: try c.decode(String.self, forKey: .font), size: try c.decode(Double.self, forKey: .size), align: try c.decode(TextAlign.self, forKey: .align),
+                  dir: try c.decode(TextFlow.self, forKey: .dir), color: try c.decode(String.self, forKey: .color), fill: try c.decodeIfPresent(String.self, forKey: .fill) ?? "")
+    }
+    func encode(to e: Encoder) throws {
+        var c = e.container(keyedBy: Key.self)
+        try c.encode(font, forKey: .font)
+        try c.encode(size, forKey: .size)
+        try c.encode(align, forKey: .align)
+        try c.encode(dir, forKey: .dir)
+        try c.encode(color, forKey: .color)
+        if !fill.isEmpty { try c.encode(fill, forKey: .fill) }
+    }
 }
 struct TextPart: Equatable, Sendable {
     var kind = BlockKind.p
@@ -60,6 +79,7 @@ struct TextBlock: Identifiable, Equatable, Sendable {
     var fit = TextFit.shrink
     /// "#rrggbb", or empty for none.
     var fill = ""
+    var border: Border?
     var parts = [TextPart()]
     var words: String { parts.map(\.words).joined(separator: "\n") }
     /// Its shape for the layout.

@@ -93,7 +93,7 @@ struct PageView: View {
             if let t = p.text {
                 TextView(text: t, k: k).offset(x: (t.box.x - b.x) * k, y: (t.box.y - b.y) * k).opacity(cropping ? 0.35 : 1)
             }
-            if p.item.text?.words.isEmpty == true {
+            if let t = p.item.text, t.words.isEmpty, t.fill.isEmpty, t.border == nil {
                 // Only on the screen: an empty text prints as an empty place.
                 Rectangle().strokeBorder(.gray.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
                     .overlay { Image(systemName: "textformat").foregroundStyle(.gray) }

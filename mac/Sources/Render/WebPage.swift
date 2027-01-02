@@ -57,9 +57,21 @@ enum WebPage {
         return (dataURL("image/\(kind.ext)", photo.data), still)
     }
 
+    /// Browsers round a border down to whole pixels, also in print, where that can halve a thin one.
+    /// So borders are this many times as large, and scaled down.
+    private static let fine = 8.0
+
     /// One item as a grid cell. `shared`: a caption that lines up with its row's through subgrid.
     private static func cell(_ p: Placed, number: Int, dpi: Int, style: String, shared: Bool = false) throws -> String {
-        guard let photo = p.item.photo else { return "<div class=\"text\" style=\"\(p.text.map { $0.fill.isEmpty ? "" : "background:\($0.fill);" } ?? "")\(style)\">\(p.text.map(text) ?? "")</div>" }
+        guard let photo = p.item.photo else {
+            guard let t = p.text else { return "<div class=\"text\" style=\"\(style)\"></div>" }
+            var own = t.fill.isEmpty ? "" : "background:\(t.fill);"
+            if let border = t.border {
+                let shape = BorderShape(border, in: t.box), line = shape.line > 0 ? "\(mm(shape.line * fine)) \(border.style.rawValue) \(border.color)" : "0"
+                own = "--fill:\(t.fill.isEmpty ? "none" : t.fill);--border:\(line);--radius:\(mm(shape.radius * fine));--corner:\(border.corner.rawValue);"
+            }
+            return "<div class=\"text\(t.border == nil ? "" : " framed")\" style=\"\(own)\(style)\">\(text(t))</div>"
+        }
         let f = p.frame, b = p.box, (src, still) = try picture(photo, f, dpi: dpi)
         let alt = photo.caption.isEmpty ? "Photo \(number)" : photo.caption.words
         var img = "<img alt=\"\(escape(alt))\" style=\"left:\(share(f.x, b.w));top:\(share(f.y, b.h));width:\(share(f.w, b.w));height:\(share(f.h, b.h))\" src=\"\(src)\">"
@@ -67,7 +79,7 @@ enum WebPage {
         guard let caption = p.text else { return "<div style=\"\(style)\">\(img)</div>" }
         let inner = b.w < p.cell.w - 0.001 ? " style=\"width:\(share(b.w, p.cell.w));justify-self:center\"" : ""
         let rows = shared ? "grid-row:1/3;grid-template-rows:subgrid" : "grid-template-rows:\(tracks([b.h, p.cell.h - b.h]))"
-        return "<figure style=\"\(rows);\(style)\"><div\(inner)>\(img)</div><figcaption>\(drawing(caption, caption.lines))</figcaption></figure>"
+        return "<figure style=\"\(rows);\(style)\"><div\(inner)>\(img)</div><figcaption\(caption.fill.isEmpty ? "" : " style=\"background:\(caption.fill)\"")>\(drawing(caption, caption.lines))</figcaption></figure>"
     }
 
     private static func sheet(_ c: Collage, page: Int, count: inout Int, dpi: Int, plan: Plan, placed: [Placed]) throws -> String {
@@ -125,6 +137,7 @@ enum WebPage {
         img{position:absolute;display:block;max-width:none}
         svg{position:absolute;left:0;bottom:0;display:block;width:100%;font-kerning:none;font-variant-ligatures:no-common-ligatures;white-space:pre}
         .text>*{position:absolute;inset:0;margin:0;font-weight:400;pointer-events:none}.text svg{height:100%}.text text{pointer-events:auto}
+        .framed::before{content:"";position:absolute;left:0;top:0;box-sizing:border-box;width:800%;height:800%;transform:scale(.125);transform-origin:0 0;background:var(--fill);border:var(--border);border-radius:var(--radius);corner-shape:var(--corner)}
         .lanes>*{position:absolute!important;left:var(--x);top:var(--y);width:var(--w)}
         @supports (display:grid-lanes){.lanes{display:grid-lanes;grid-template-columns:var(--lanes);align-content:start}.lanes>*{position:relative!important;left:auto;top:auto;width:auto;grid-column:var(--lane)}}
         @page{size:\(w)mm \(h)mm;margin:0}

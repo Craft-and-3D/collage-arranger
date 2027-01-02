@@ -144,7 +144,7 @@ struct ProjectFile: Codable {
     struct Paper: Codable { var width, height: Double; var landscape: Bool; var gap, margin: Double; var color: String }
     struct Run: Codable { var text: String; var bold, italic: Bool?; var color: String? }
     /// Files from before 1.1 was finished have only some of it.
-    struct Look: Codable { var font: String; var size: Double; var align: TextAlign?; var dir: TextFlow?; var color: String }
+    struct Look: Codable { var font: String; var size: Double; var align: TextAlign?; var dir: TextFlow?; var color: String; var fill: String? }
     struct Block: Codable { var kind: BlockKind; var font: String; var size: Double; var align: TextAlign; var dir: TextFlow; var color: String; var runs: [Run] }
     /// Just its words when it has no styles.
     enum StoredCaption: Codable {
@@ -168,7 +168,7 @@ struct ProjectFile: Codable {
         // A photo
         var file, name: String?, zoom, x, y: Double?, caption: StoredCaption?, frame: Int?
         // A text
-        var fit: TextFit?, fill: String?, blocks: [Block]?
+        var fit: TextFit?, fill: String?, border: Border?, blocks: [Block]?
         // A text from before 1.1 was finished
         var text, font: String?, bold: Bool?, size: Double?, align: TextAlign?, color: String?
     }
@@ -204,6 +204,8 @@ struct ProjectFile: Codable {
 
     private static func all(_ s: String, _ pattern: String) -> Bool { s.range(of: "^(?:\(pattern))$", options: .regularExpression) != nil && !s.contains("\n") }
     private static func isColor(_ s: String) -> Bool { all(s, "#[0-9a-fA-F]{6}") }
+    private static func isFill(_ s: String) -> Bool { s.isEmpty || isColor(s) }
+    private static func isBorder(_ b: Border) -> Bool { Border.widths.contains(b.width) && Border.radii.contains(b.radius) && isColor(b.color) }
     fileprivate static let oldFonts = ["sans": "heebo", "serif": "frank-ruhl-libre", "hand": "amatic-sc"]
     private static func isRuns(_ runs: [Run]) -> Bool { runs.count <= Limits.runs && runs.allSatisfy { $0.color.map(isColor) ?? true } }
     private static func length(_ runs: [Run]) -> Int { runs.reduce(0) { $0 + $1.text.unicodeScalars.count } }
@@ -212,11 +214,11 @@ struct ProjectFile: Codable {
         switch c {
         case .plain(let s): s.unicodeScalars.count <= Limits.caption
         case .rich(let runs, let look):
-            isRuns(runs) && length(runs) <= Limits.caption && look.map { FontInfo.named($0.font) != nil && TextBlock.captionSizes.contains($0.size) && isColor($0.color) } ?? true
+            isRuns(runs) && length(runs) <= Limits.caption && look.map { FontInfo.named($0.font) != nil && TextBlock.captionSizes.contains($0.size) && isColor($0.color) && isFill($0.fill) } ?? true
         }
     }
     private static func isLook(_ l: Look) -> Bool {
-        TextBlock.captionSizes.contains(l.size) && isColor(l.color) && (oldFonts[l.font] != nil || FontInfo.named(l.font) != nil && l.align != nil && l.dir != nil)
+        TextBlock.captionSizes.contains(l.size) && isColor(l.color) && isFill(l.fill ?? "") && (oldFonts[l.font] != nil || FontInfo.named(l.font) != nil && l.align != nil && l.dir != nil)
     }
     fileprivate static func runs(_ list: [Run]) -> [TextRun] { list.map { TextRun(text: $0.text, style: TextStyle(bold: $0.bold ?? false, italic: $0.italic ?? false, color: ($0.color ?? "").lowercased())) }.tidy }
     fileprivate static func runs(_ list: [TextRun]) -> [Run] { list.map { Run(text: $0.text, bold: $0.style.bold ? true : nil, italic: $0.style.italic ? true : nil, color: $0.style.color.isEmpty ? nil : $0.style.color) } }
@@ -230,7 +232,7 @@ struct ProjectFile: Codable {
             if version == 2 {
                 guard let type = e.type else { return false }
                 if type == .text {
-                    guard let fill = e.fill, fill.isEmpty || Self.isColor(fill) else { return false }
+                    guard let fill = e.fill, Self.isFill(fill), e.border.map(Self.isBorder) ?? true else { return false }
                     if let blocks = e.blocks {
                         return e.fit != nil && (1...Limits.parts).contains(blocks.count) && blocks.allSatisfy(Self.isBlock) && blocks.reduce(0) { $0 + Self.length($1.runs) } <= Limits.text
                     }
@@ -270,7 +272,7 @@ struct ProjectFile: Codable {
     }
 
     var settings: Settings {
-        let captions = captions.map { TextLook(font: Self.oldFonts[$0.font] ?? $0.font, size: $0.size, align: $0.align ?? .center, dir: $0.dir ?? .auto, color: $0.color.lowercased()) } ?? .caption
+        let captions = captions.map { TextLook(font: Self.oldFonts[$0.font] ?? $0.font, size: $0.size, align: $0.align ?? .center, dir: $0.dir ?? .auto, color: $0.color.lowercased(), fill: ($0.fill ?? "").lowercased()) } ?? .caption
         var own = Dictionary(uniqueKeysWithValues: (sheets ?? [:]).map { (Int($0.key)!, Self.sheet($0.value)) })
         var base = layout.map(Self.sheet) ?? SheetLayout(), lines = (alternating ?? []).map { Alternating(every: $0.every, layout: Self.sheet($0.layout)) }
         if layout == nil, let turns = layouts?.map(Self.sheet), let first = turns.first {
@@ -304,7 +306,7 @@ struct ProjectFile: Codable {
                 return Entry(type: old ? nil : .photo, file: names.removeFirst(), name: p.name, zoom: p.crop.zoom, x: p.crop.x, y: p.crop.y,
                              caption: p.caption.isEmpty ? nil : Self.stored(p.caption), frame: p.frame == 0 ? nil : p.frame)
             case .text(let t):
-                return Entry(type: .text, fit: t.fit, fill: t.fill, blocks: t.parts.map { Block(kind: $0.kind, font: $0.look.font, size: $0.look.size, align: $0.look.align, dir: $0.look.dir, color: $0.look.color, runs: Self.runs($0.runs)) })
+                return Entry(type: .text, fit: t.fit, fill: t.fill, border: t.border, blocks: t.parts.map { Block(kind: $0.kind, font: $0.look.font, size: $0.look.size, align: $0.look.align, dir: $0.look.dir, color: $0.look.color, runs: Self.runs($0.runs)) })
             }
         }
         layout = Self.stored(s.base)
@@ -313,7 +315,7 @@ struct ProjectFile: Codable {
         } else {
             alternating = s.alternating.isEmpty ? nil : s.alternating.map { Alternate(every: $0.every, layout: Self.stored($0.layout)) }
             sheets = Dictionary(uniqueKeysWithValues: s.own.map { (String($0.key), Self.stored($0.value)) })
-            captions = Look(font: s.captions.font, size: s.captions.size, align: s.captions.align, dir: s.captions.dir, color: s.captions.color)
+            captions = Look(font: s.captions.font, size: s.captions.size, align: s.captions.align, dir: s.captions.dir, color: s.captions.color, fill: s.captions.fill.isEmpty ? nil : s.captions.fill)
             items = list
         }
     }
@@ -324,7 +326,7 @@ extension ProjectFile.Entry {
     var block: TextBlock? {
         guard type == .text, let fill else { return nil }
         if let blocks {
-            return TextBlock(fit: fit ?? .shrink, fill: fill.lowercased(), parts: blocks.map { b in
+            return TextBlock(fit: fit ?? .shrink, fill: fill.lowercased(), border: border.map { var b = $0; b.color = b.color.lowercased(); return b }, parts: blocks.map { b in
                 TextPart(kind: b.kind, look: TextLook(font: b.font, size: b.size, align: b.align, dir: b.dir, color: b.color.lowercased()), runs: ProjectFile.runs(b.runs))
             })
         }
@@ -336,7 +338,7 @@ extension ProjectFile.Entry {
         case nil: return Caption()
         case .plain(let s): return Caption(s)
         case .rich(let runs, let look):
-            return Caption(runs: ProjectFile.runs(runs), look: look.map { var l = $0; l.color = l.color.lowercased(); return l })
+            return Caption(runs: ProjectFile.runs(runs), look: look.map { var l = $0; (l.color, l.fill) = (l.color.lowercased(), l.fill.lowercased()); return l })
         }
     }
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 — 2 Jan 2027
+
+- A color behind text blocks and captions, or transparent, and borders around text blocks: solid, dashed, dotted or double, with square, round, squircle, beveled, scooped or notched corners. The HTML export prints the colors also when the browser is set not to print backgrounds.
+- Version 1.1 opens projects with these, and leaves the borders and the captions’ colors out.
+
 ## 1.1.0 — 2 Jan 2027
 
 - More layouts: an even grid, columns of whole uncropped photos, and 12 set arrangements such as one large photo with three below.

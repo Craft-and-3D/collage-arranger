@@ -45,7 +45,7 @@ do {
     check(a.moved(9999, -9999, ratio: 1.5, w: 60, h: 60) == Crop(zoom: 1.5, x: 0, y: 1), "pan stays inside")
 }
 
-// The fixtures for layouts, text and captions.
+// The fixtures for layouts, text, captions and borders.
 struct StoredLayout: Decodable {
     var mode: LayoutMode, perPage, strips: Int?, places: String?
     var layout: SheetLayout { SheetLayout(mode: mode, perPage: perPage ?? 9, strips: strips ?? 0, places: places ?? "") }
@@ -57,8 +57,8 @@ struct SheetFixtures: Decodable {
     struct Case: Decodable { var name: String, layout: StoredLayout, page: Int, width, height, gap, margin: Double, ratios: [Double], offsets: [String: Double], key: String, boxes: [[Double]] }
     struct Run: Decodable { var text: String, bold, italic: Bool?, color: String? }
     struct Look: Decodable {
-        var kind: BlockKind?, font: String?, size: Double?, align: TextAlign?, dir: TextFlow?, runs: [Run]?
-        func look(_ d: TextLook) -> TextLook { TextLook(font: font ?? d.font, size: size ?? d.size, align: align ?? d.align, dir: dir ?? d.dir, color: "#000000") }
+        var kind: BlockKind?, font: String?, size: Double?, align: TextAlign?, dir: TextFlow?, fill: String?, runs: [Run]?
+        func look(_ d: TextLook) -> TextLook { TextLook(font: font ?? d.font, size: size ?? d.size, align: align ?? d.align, dir: dir ?? d.dir, color: "#000000", fill: fill ?? "") }
         var part: TextPart { TextPart(kind: kind ?? .p, look: look(TextLook(size: 12, align: .left)), runs: SheetFixtures.runs(runs ?? [])) }
     }
     static func runs(_ r: [Run]) -> [TextRun] { r.map { TextRun(text: $0.text, style: TextStyle(bold: $0.bold ?? false, italic: $0.italic ?? false, color: $0.color ?? "")) } }
@@ -75,10 +75,11 @@ struct SheetFixtures: Decodable {
                 caption = TestCaption(runs: SheetFixtures.runs(r.runs), look: r.style?.look(.caption))
             }
         }
-        struct Item: Decodable { var box: [Double], caption: [Double]?, text: Set? }
+        struct Item: Decodable { var box: [Double], caption, inner: [Double]?, text: Set? }
         var name: String, layout: StoredLayout, width, height, gap, margin: Double, ratios: [Double], captions: [Words], style: Look, items: [Item]
     }
-    var flow: [Flow], layout: [Case], text: [Text], captions: [Caption]
+    struct Edge: Decodable { var width, height: Double, border: Border, line, radius: Double, inner: [Double], areas: [[Double]], steps: [Double] }
+    var flow: [Flow], layout: [Case], text: [Text], captions: [Caption], borders: [Edge]
 }
 let more = try JSONDecoder().decode(SheetFixtures.self, from: Data(contentsOf: root.appendingPathComponent("fixtures/sheets.json")))
 for (i, c) in more.flow.enumerated() {
@@ -115,8 +116,19 @@ for c in more.captions {
     let out = Fonts.setter.captions(plan.boxes, captions: c.captions.map(\.caption), ratios: c.ratios, look: c.style.look(.caption), lanes: c.layout.mode == .lanes)
     for (a, b) in zip(out, c.items) {
         check(near(a.box, b.box) && (a.caption == nil) == (b.caption == nil), "captions: \(c.name): \(a.box)")
-        if let t = a.caption, let box = b.caption, let want = b.text { check(near(t.box, box) && same(t, want, x: t.box.x, y: t.box.y), "caption text: \(c.name): \(t)") }
+        if let t = a.caption, let box = b.caption, let inner = b.inner, let want = b.text { check(near(t.box, box) && same(t, want, x: inner[0], y: inner[1]), "caption text: \(c.name): \(t)") }
     }
+}
+for c in more.borders {
+    let box = Box(x: 5, y: 7, w: c.width, h: c.height), b = BorderShape(c.border, in: box), p = b.padding, name = "border \(c.border) in \(c.width) × \(c.height)"
+    check(near(b.line, c.line) && near(b.radius, c.radius) && near(Box(x: p, y: p, w: box.w - 2 * p, h: box.h - 2 * p), c.inner), "\(name): \(b.line) \(b.radius) \(p)")
+    for a in c.areas {
+        let all = BorderShape.points(b.outline(a[0])), area = abs(zip(all, all.dropFirst() + all.prefix(1)).reduce(0.0) { $0 + $1.0.x * $1.1.y - $1.1.x * $1.0.y }) / 2
+        check(abs(area - a[1]) <= 0.02 + 0.001 * b.radius * b.radius, "\(name), \(a[0]) inside: \(area) for \(a[1])")
+    }
+    let strokes = b.strokes
+    check(b.rings.count == (c.line == 0 ? 0 : c.border.style == .solid ? 1 : c.border.style == .double ? 2 : 0) && strokes.count == c.steps.count * (b.radius > 0 ? 1 : 2), "\(name): what is drawn")
+    for (i, s) in strokes.enumerated() { check(near(s.on + s.off, c.steps[i % c.steps.count]), "\(name): steps of \(s.on + s.off)") }
 }
 for f in FontInfo.all where f.like != nil {
     // Apple's fonts aren't in the fixtures: only that they are found and drawn as measured.
@@ -280,7 +292,7 @@ for c in cases {
         }
         check(written.version == c["writes"] as! Int, "\(name): written as version \(written.version)")
         let again = try ProjectFile.decode(JSONEncoder().encode(written))
-        check(again.settings == p.settings && again.entries.count == p.entries.count && again.entries.compactMap(\.block).map(\.parts) == p.entries.compactMap(\.block).map(\.parts) && again.entries.map(\.words) == p.entries.map(\.words), "\(name): reads back")
+        check(again.settings == p.settings && again.entries.count == p.entries.count && again.entries.compactMap(\.block).map { [$0.fill, "\($0.border as Any)", "\($0.parts)"] } == p.entries.compactMap(\.block).map { [$0.fill, "\($0.border as Any)", "\($0.parts)"] } && again.entries.map(\.words) == p.entries.map(\.words), "\(name): reads back")
     } catch { check(false, "\(name): \(error.localizedDescription)") }
 }
 
@@ -326,6 +338,15 @@ do {
         check(like(color(im, 0.5, 0.8), [0, 255, 0]), "the chosen still: \(color(im, 0.5, 0.8))")
     }
     for im in second { check(like(color(im, 0.02, 0.02), [255, 238, 0]) && like(color(im, 0.5, 0.8), [255, 0, 0]), "text background, first still") }
+    // A border: its line, its cut corner, the color inside it, and nothing where there is no color.
+    var framed = Collage(items: [.text(TextBlock(fill: "#ffee00", border: Border(width: 4, color: "#0000ff", corner: .notch, radius: 20), parts: [TextPart()]))])
+    (framed.settings.base, framed.settings.margin) = (SheetLayout(mode: .places, places: "one"), 0)
+    for im in [raster(try Renderer.pdf(framed, title: "t")), try Renderer.image(framed, page: 0, dpi: 72)] {
+        check(like(color(im, 0.02, 0.02), [255, 255, 255]) && like(color(im, 0.008, 0.5), [0, 0, 255]) && like(color(im, 0.5, 0.5), [255, 238, 0]), "a border: \(color(im, 0.02, 0.02)) \(color(im, 0.008, 0.5))")
+    }
+    let edge = String(decoding: try WebPage.make(framed, title: "t", dpi: 72), as: UTF8.self)
+    check(edge.contains("--border:calc(32*var(--mm)) solid #0000ff;--radius:calc(160*var(--mm));--corner:notch") && edge.contains("corner-shape:var(--corner)"), "HTML has the border")
+    check(try Collage.open(framed.projectData()).collage.items[0].text?.border == framed.items[0].text?.border, "a border is kept")
     var alone = Collage(items: [.photo(drawing)])
     alone.settings.base = SheetLayout(mode: .places, places: "one")
     check(try Renderer.pdf(alone, title: "t").range(of: Data("/Subtype /Image".utf8)) == nil, "the SVG stays vectors")
@@ -400,7 +421,7 @@ if CommandLine.arguments.count > 2 {
         try Renderer.pdf(rich.collage, title: "Album").write(to: out.appendingPathComponent("album.pdf"))
         _ = try Renderer.write(rich.collage, .html, dpi: 100, title: "Album", to: out.appendingPathComponent("album.html"))
         _ = try Renderer.write(rich.collage, .png, dpi: 72, title: "Album", to: out.appendingPathComponent("album.png"))
-        for (path, name) in zip(CommandLine.arguments.dropFirst(4), ["languages", "directions"]) {
+        for (path, name) in zip(CommandLine.arguments.dropFirst(4), ["languages", "directions", "borders"]) {
             let words = try Collage.open(Data(contentsOf: URL(fileURLWithPath: path))).collage
             try Renderer.pdf(words, title: name).write(to: out.appendingPathComponent(name + ".pdf"))
             _ = try Renderer.write(words, .html, dpi: 100, title: name, to: out.appendingPathComponent(name + ".html"))
