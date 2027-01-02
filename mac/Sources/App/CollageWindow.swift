@@ -44,6 +44,7 @@ struct CollageWindow: View {
                 if let n = ProcessInfo.processInfo.environment["COLLAGE_SELECT"].flatMap(Int.init), document.collage.items.indices.contains(n - 1) {
                     model.page = document.collage.page(of: n - 1)
                     model.selection = document.collage.items[n - 1].id
+                    if ProcessInfo.processInfo.environment["COLLAGE_OPEN_PANEL"] == "photo" { DispatchQueue.main.async { model.open = .photo } }
                 }
             }
             .onChange(of: document.collage) { _, new in
@@ -62,8 +63,10 @@ struct CollageWindow: View {
             Color.canvas.ignoresSafeArea().accessibilityHidden(true)
             PageView(document: $document, model: model)
             if document.collage.items.isEmpty { emptyState.frame(maxWidth: .infinity, maxHeight: .infinity) }
+            ItemTools(document: $document, model: model)
             BottomBar(document: $document, model: model)
         }
+        .coordinateSpace(.named(WindowModel.canvas))
         .overlay(alignment: .bottomTrailing) {
             if !document.collage.items.isEmpty {
                 ZoomControl(model: model, pages: document.collage.pageCount, turn: turn).padding(.trailing, 18).padding(.bottom, 18)
@@ -222,6 +225,11 @@ struct CollageWindow: View {
             hasMovedBorders: c.hasMovedBorders(model.page), hasCrops: c.hasCrops(model.page), canGoBack: model.page > 0, canGoForward: model.page < c.pageCount - 1,
             add: { importing = true }, addText: addText, export: export, print: printCollage,
             crop: { model.cropping == nil ? open() : endCrop() },
+            caption: {
+                guard let id = model.selection else { return }
+                endCrop()
+                model.editText(id)
+            },
             remove: {
                 guard let id = model.selection else { return }
                 model.cropping = nil

@@ -16,6 +16,14 @@ final class WindowModel {
     var live: Collage?
     /// The bar's open panel. (COLLAGE_OPEN_PANEL opens one at launch, for screenshots.)
     var open = ProcessInfo.processInfo.environment["COLLAGE_OPEN_PANEL"].flatMap(BarItem.init(rawValue:))
+    /// The selected item and the page in the canvas, in points, for what is placed beside them.
+    var itemFrame: (id: UUID, frame: CGRect)?
+    var pageFrame = CGRect.zero
+    static let canvas = "canvas"
+    /// The selected item's small toolbar waits a moment, for a second click that starts cropping.
+    var toolsReady = false
+    /// An item is being dragged to another place.
+    var dragging = false
     var showList = false
     /// The set arrangements are folded away until they are asked for: for all pages, and for one. (COLLAGE_MORE=1 for screenshots.)
     var moreLayouts = ProcessInfo.processInfo.environment["COLLAGE_MORE"] != nil
