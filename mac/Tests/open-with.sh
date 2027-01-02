@@ -74,16 +74,10 @@ quit
 open -F -a "$APP" "$PROJECT"
 expect "launched with a project" "11 $WORD"
 quit
-open -F -a "$APP"; sleep 6
+open -F -a "$APP"
+expect "launched on its own" "No $WORD"
 open -a "$APP" "$DIR"/{a.svg,b.png,c.jpg,d.heic,e.tiff}
 expect "an empty window takes 5" "5 $WORD"
 quit
-# PROBE: what File > Open lets you choose
-mkdir -p $HOME/Desktop/probe; cp "$DIR"/*.* $HOME/Desktop/probe/
-defaults write $ID NSNavLastRootDirectory "$HOME/Desktop/probe"; open -F -a "$APP"; sleep 6
-osascript -e 'tell application "System Events" to keystroke "o" using command down' || true
-sleep 4; screencapture -x "$OUT/probe-panel.png"; quit
-git fetch -q --depth 1 origin main; git worktree add -q "$DIR/base" FETCH_HEAD; BUILD_ONLY=1 "$DIR/base/mac/build.sh" >/dev/null 2>&1
-for n in 1 2; do open -F -a "$DIR/base/mac/build/CollageArranger.app"; sleep 8; echo "ok   BASE plain launch: $("$DIR/check" windows $ID $WORD 2>&1)"; quit; done
 rm -rf "$DIR"
 exit $failed
