@@ -26,6 +26,10 @@ shot() { # name, file or "", KEY=value…
 ALBUM=/tmp/Album.collage; python3 "$HERE/../tools/make-album.py" $ALBUM
 shot empty ""
 shot light "$DOC" COLLAGE_APPEARANCE=light
+# The toolbar with a long name: in the narrowest window, on both sides of where it drops words, and before the first save.
+LONG="/tmp/Summer by the sea with everyone, 2026, second try.collage"; cp "$ALBUM" "$LONG"
+for w in 760 979 980; do shot toolbar-$w "$LONG" COLLAGE_APPEARANCE=light COLLAGE_WIDTH=$w; done
+shot toolbar-new "" COLLAGE_APPEARANCE=dark COLLAGE_WIDTH=760
 shot layout "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SHEET=3 COLLAGE_OPEN_PANEL=layout
 shot alternating "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SHEET=2 COLLAGE_OPEN_PANEL=layout COLLAGE_MORE=1
 shot page-bar "$ALBUM" COLLAGE_APPEARANCE=light COLLAGE_SHEET=4
