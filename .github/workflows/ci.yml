@@ -22,6 +22,7 @@ jobs:
         with: { persist-credentials: false }
       - run: BUILD_ONLY=1 ./mac/build.sh
       - run: ditto -c -k --keepParent mac/build/CollageArranger.app CollageArranger.zip
+      - run: ./mac/Tests/open-with.sh
       - uses: actions/upload-artifact@v4
         with: { name: CollageArranger-unsigned, path: CollageArranger.zip, retention-days: 7 }
       - run: ./mac/screenshots.sh screenshots

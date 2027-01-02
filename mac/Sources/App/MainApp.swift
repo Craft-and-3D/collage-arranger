@@ -12,10 +12,13 @@ enum Links {
 }
 
 struct MainApp: App {
+    @NSApplicationDelegateAdaptor(OpenFilesDelegate.self) private var openFiles
+
     init() {
         // Start with an empty collage, not the Open dialog.
         UserDefaults.standard.register(defaults: ["NSShowAppCentricOpenPanelInsteadOfUntitledFile": false])
         KeyboardFocus.shared.start()
+        FilesToOpen.shared.documentTypes = CollageDocument.readableContentTypes
         // COLLAGE_APPEARANCE=light|dark, for screenshots.
         if let name = ProcessInfo.processInfo.environment["COLLAGE_APPEARANCE"] {
             DispatchQueue.main.async { NSApplication.shared.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua) }
@@ -31,9 +34,6 @@ struct MainApp: App {
             AppCommands()
             MovePanelCommands()
         }
-
-        Window("Keyboard Shortcuts", id: "shortcuts") { ShortcutsView().keyboardFocusRings() }
-            .windowResizability(.contentSize)
     }
 }
 
@@ -63,7 +63,6 @@ extension FocusedValues {
 
 struct AppCommands: Commands {
     @FocusedValue(\.windowActions) private var actions
-    @Environment(\.openWindow) private var openWindow
 
     private var ready: Bool { actions?.hasPhotos == true }
 
@@ -118,7 +117,7 @@ struct AppCommands: Commands {
         }
         CommandGroup(replacing: .help) {
             Button("Collage Arranger Help") { NSWorkspace.shared.open(Links.help) }.keyboardShortcut("?")
-            Button("Keyboard Shortcuts") { openWindow(id: "shortcuts") }.keyboardShortcut("/")
+            Button("Keyboard Shortcuts") { ShortcutsWindow.show() }.keyboardShortcut("/")
             Divider()
             Button("Collage Arranger on the Web") { NSWorkspace.shared.open(Links.web) }
             Button("Report a Bug") { NSWorkspace.shared.open(Links.bug) }
@@ -139,6 +138,26 @@ enum About {
         }
         NSApp.activate()
         NSApp.orderFrontStandardAboutPanel(options: [.credits: text])
+    }
+}
+
+/// The Keyboard Shortcuts window. Not a `Window` scene: SwiftUI opens one at launch beside
+/// the first project when the launch doesn't open a project file.
+@MainActor
+enum ShortcutsWindow {
+    private static var window: NSWindow?
+
+    static func show() {
+        if window == nil {
+            let w = NSWindow(contentViewController: NSHostingController(rootView: ShortcutsView().keyboardFocusRings()))
+            w.title = "Keyboard Shortcuts"
+            w.isReleasedWhenClosed = false
+            w.tabbingMode = .disallowed
+            w.styleMask.remove(.resizable)
+            w.center()
+            window = w
+        }
+        window?.makeKeyAndOrderFront(nil)
     }
 }
 

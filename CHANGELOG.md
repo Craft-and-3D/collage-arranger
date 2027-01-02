@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Collage Arranger is in Finder’s Open With for the pictures it reads. Select several, right-click and choose Open With ▸ Collage Arranger, or drop them on the app’s icon: they open together in one new collage (or in the empty one, if one is open). It never becomes the default app for pictures.
+
 ## 1.1.0 — 2 Jan 2027
 
 - More layouts: an even grid, columns of whole uncropped photos, and 12 set arrangements such as one large photo with three below.
