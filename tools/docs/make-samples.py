@@ -22,7 +22,7 @@ def photo(name, caption=None, **crop): return {"type": "photo", "name": name + "
 def write(name, items, layout, paper={}, **more):
     p = {"format": "collage", "version": 2, "layout": layout, "alternating": [], "sheets": {}, "items": [],
          "paper": {"width": 210, "height": 297, "landscape": False, "gap": 3, "margin": 8, "color": "#ffffff", **paper},
-         "captions": {"font": "caveat", "size": 17, "align": "center", "dir": "auto", "color": "#4a3a42"}, "dividers": {}, **more}
+         "captions": {"font": "caveat", "size": 24, "align": "center", "dir": "auto", "color": "#4a3a42"}, "dividers": {}, **more}
     with zipfile.ZipFile(f"{here}/{name}.collage", "w") as z:
         files = {}
         for i in items:
@@ -33,16 +33,16 @@ def write(name, items, layout, paper={}, **more):
             p["items"].append(i)
         z.writestr("project.json", json.dumps(p, ensure_ascii=False, indent=1))
 
-title = text("#fbeee2", block("h1", "amatic-sc", 60, run("Summer by the sea", True), color="#8c2a63"),
-             block("p", "eb-garamond", 20, run("Two weeks, three towns and one very old car.")))
+title = text("#fbeee2", block("h1", "amatic-sc", 40, run("Summer by the sea", True), color="#8c2a63"),
+             block("p", "eb-garamond", 15, run("Two weeks, three towns and one very old car.")))
 write("Summer", [photo("dunes"), title, photo("arches"), photo("sea"), photo("fern"), photo("city"), photo("tulips"), photo("snow"), photo("lemons")],
       {"mode": "masonry", "perPage": 9, "strips": 0}, {"gap": 2, "margin": 6})
 
-story = text("#fbeee2", block("h1", "amatic-sc", 84, run("Summer by the sea", True), color="#8c2a63"),
-    block("p", "eb-garamond", 24, run("Two weeks, "), run("three", italic=True), run(" towns and one "), run("very", True, True, "#c0392b"), run(" old car.")),
-    block("p", "eb-garamond", 24, run("We came home with forty-one shells, sand in everything and "), run("a boat we can’t park", italic=True), run(".")))
-words = text("#e4efe9", block("h2", "noto-sans", 30, run("Summer", True), color="#146450"),
-    block("p", "noto-sans", 20, run("صيف · Καλοκαίρι · קיץ")), block("p", "noto-sans", 20, run("夏 · 여름 · गर्मी · Лето")))
+story = text("#fbeee2", block("h1", "amatic-sc", 104, run("Summer by the sea", True), color="#8c2a63"),
+    block("p", "eb-garamond", 30, run("Two weeks, "), run("three", italic=True), run(" towns and one "), run("very", True, True, "#c0392b"), run(" old car.")),
+    block("p", "eb-garamond", 30, run("We came home with forty-one shells, sand in everything and "), run("a boat we can’t park", italic=True), run(".")))
+words = text("#e4efe9", block("h2", "noto-sans", 46, run("Summer", True), color="#146450"),
+    block("p", "noto-sans", 28, run("صيف · Καλοκαίρι · קיץ")), block("p", "noto-sans", 28, run("夏 · 여름 · गर्मी · Лето")))
 write("Album", [story,
     photo("lighthouse"), photo("beach"), photo("icecream"), photo("car"),
     photo("sea"), photo("shell"), photo("dunes"), photo("balloon"),
