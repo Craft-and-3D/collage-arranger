@@ -38,7 +38,7 @@ title = text("#fbeee2", block("h1", "amatic-sc", 40, run("Summer by the sea", Tr
 write("Summer", [photo("dunes"), title, photo("arches"), photo("sea"), photo("fern"), photo("city"), photo("tulips"), photo("snow"), photo("lemons")],
       {"mode": "masonry", "perPage": 9, "strips": 0}, {"gap": 2, "margin": 6})
 
-story = text("#fbeee2", block("h1", "amatic-sc", 104, run("Summer by the sea", True), color="#8c2a63"),
+story = text("#fbeee2", block("h1", "amatic-sc", 92, run("Summer by the sea", True), color="#8c2a63"),
     block("p", "eb-garamond", 30, run("Two weeks, "), run("three", italic=True), run(" towns and one "), run("very", True, True, "#c0392b"), run(" old car.")),
     block("p", "eb-garamond", 30, run("We came home with forty-one shells, sand in everything and "), run("a boat we can’t park", italic=True), run(".")))
 words = text("#e4efe9", block("h2", "noto-sans", 46, run("Summer", True), color="#146450"),
