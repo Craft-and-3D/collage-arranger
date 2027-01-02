@@ -1,11 +1,18 @@
-# The website: the homepage and help from site/.
-# Runs only by hand, so nothing goes public before Tom says so.
+# The website at collage.tombigel.com: the homepage and docs from site/, on every change there.
+# The domain is set in the repository's Pages settings.
 name: pages
-on: workflow_dispatch
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
 permissions:
   contents: read
   pages: write
   id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
 jobs:
   deploy:
     runs-on: ubuntu-latest

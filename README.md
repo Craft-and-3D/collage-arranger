@@ -35,7 +35,7 @@ python3 tools/make-sheets.py   # fixtures for layouts, text and projects (needs 
 
 ## Release
 
-`mac/release.sh X.Y.Z --dry-run` does everything up to a signed, notarized, checked zip. Without `--dry-run` it publishes: a GitHub release and the cask in Craft-and-3D/homebrew-tap. The website is published by running the `pages` workflow by hand.
+`mac/release.sh X.Y.Z --dry-run` does everything up to a signed, notarized, checked zip. Without `--dry-run` it publishes: a GitHub release and the cask in Craft-and-3D/homebrew-tap. The website, [collage.tombigel.com](https://collage.tombigel.com), is published from `site/` on every push to `main` that changes it.
 
 ## Acknowledgements
 
