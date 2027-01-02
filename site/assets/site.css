@@ -221,6 +221,12 @@ footer nav { display: flex; gap: 18px; flex-wrap: wrap; }
 .sheet { position: relative; width: min(100%, calc(460px * var(--shape))); aspect-ratio: var(--shape); background: #fff; box-shadow: 0 2px 4px rgb(0 0 0 / .1), 0 14px 36px rgb(0 0 0 / .14); transition: width .5s, aspect-ratio .5s; }
 .sheet div { position: absolute; overflow: hidden; transition: left .5s, top .5s, width .5s, height .5s; }
 .sheet img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* The text block in the collage: its words grow and shrink with its place, as in the app. */
+@font-face { font-family: "Amatic SC"; font-weight: 700; font-display: swap; src: url(fonts/AmaticSC-Bold.woff2) format("woff2"); }
+@font-face { font-family: "EB Garamond"; font-display: swap; src: url(fonts/EBGaramond-Regular.woff2) format("woff2"); }
+.sheet .words-tile { container-type: size; display: grid; align-content: center; text-align: center; background: #fbeee2; color: #4a3a42; }
+.words-tile b { font: 700 27cqmin/.98 "Amatic SC", cursive; color: #8c2a63; padding: 0 5cqmin; }
+.words-tile span { font: 9.8cqmin/1.25 "EB Garamond", Georgia, serif; padding: 0 8cqmin; margin-top: 5cqmin; }
 .tries { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
 .tries button { font: 500 15px -apple-system, BlinkMacSystemFont, sans-serif; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 980px; padding: 7px 16px; cursor: pointer; }
 .tries button:hover { border-color: var(--muted); }
