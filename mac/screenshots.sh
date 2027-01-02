@@ -139,7 +139,7 @@ shot text-rtl "$WAYS" COLLAGE_APPEARANCE=light COLLAGE_SELECT=6 COLLAGE_OPEN_PAN
 # The small toolbar by the selected item, and its panel beside it.
 drive "$DOC" COLLAGE_APPEARANCE=light click:snow.jpg shot:tools click:More shot:tools-panel click:fern.jpg shot:tools-panel-next key:53 \
   click:dunes.jpg shot:tools-top "click:Add Caption" "type:At the dunes" shot:tools-caption key:53 double:fern.jpg shot:tools-crop key:53 \
-  "drag:dunes.jpg>sea.jpg" shot:tools-dragged click:tulips.jpg cmd:24 cmd:24 cmd:24 cmd:24 cmd:24 cmd:24 shot:tools-zoomed
+  "drag:dunes.jpg>sea.jpg" shot:tools-dragged click:tulips.jpg cmd:24 cmd:24 cmd:24 shot:tools-scrolled-away key:53 "click:sea.jpg" shot:tools-zoomed cmd:24 cmd:24 cmd:24 shot:tools-zoomed-more
 drive "$DOC" "COLLAGE_APPEARANCE=dark COLLAGE_WIDTH=760" click:tulips.jpg shot:tools-narrow click:More shot:tools-narrow-panel
 drive "$ALBUM" COLLAGE_APPEARANCE=dark "click:Text: Summer" shot:tools-text "click:Edit Text" shot:tools-text-panel
 shot sheet "$DOC" COLLAGE_APPEARANCE=light COLLAGE_OPEN_PANEL=sheet

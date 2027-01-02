@@ -15,7 +15,12 @@ struct ItemTools: View {
 
     var body: some View {
         if let item, let frame = model.itemFrame?.frame {
-            Spot(item: frame, page: model.pageFrame) { tools(item) }
+            GeometryReader { canvas in
+                // Gone, for the keyboard and VoiceOver too, while the item is scrolled out of sight.
+                if Beside.tools(.zero, item: frame, page: model.pageFrame, area: BottomBar.area(canvas.size, margin: 2)) != nil {
+                    Spot(item: frame, page: model.pageFrame) { tools(item) }
+                }
+            }
         }
     }
 
@@ -59,14 +64,14 @@ struct ItemTools: View {
             .buttonStyle(ToolbarTextButtonStyle()).focusEffectDisabled().toolTip(tip)
     }
 
-    /// Fills the canvas and puts the toolbar by the item, or out of sight when the item is.
+    /// Fills the canvas and puts the toolbar by the item.
     private struct Spot: Layout {
         let item, page: CGRect
         func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions() }
         func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
             guard let tools = subviews.first else { return }
             let size = tools.sizeThatFits(.unspecified)
-            let at = Beside.tools(size, item: item, page: page, area: BottomBar.area(bounds.size, margin: 2)) ?? CGPoint(x: -10_000, y: 0)
+            let at = Beside.tools(size, item: item, page: page, area: BottomBar.area(bounds.size, margin: 2)) ?? .zero
             tools.place(at: CGPoint(x: bounds.minX + at.x, y: bounds.minY + at.y), proposal: ProposedViewSize(size))
         }
     }
