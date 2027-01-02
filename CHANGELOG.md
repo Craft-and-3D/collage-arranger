@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 (not released)
+## 1.1.0 — 2 Jan 2027
 
 - More layouts: an even grid, columns of whole uncropped photos, and 12 set arrangements such as one large photo with three below.
 - One layout for all pages, others that alternate with it (every 2 pages, every 5, and so on), and a layout of its own for any page. The Page button in the floating bar has that, and puts a page's moved borders and crops back.
@@ -11,6 +11,6 @@
 - The HTML export is laid out with CSS grid, subgrid and, where the browser has it, grid-lanes.
 - Projects have a new version. Ones from 1.0 always open, and a collage that uses nothing new is saved so that 1.0 opens it.
 
-## 1.0.0
+## 1.0.0 (not released)
 
 - First version: the Mac app and the web app.

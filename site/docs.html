@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="en">
+<!-- data-mac="soon" shows "coming soon" in place of the Mac downloads. mac/release.sh takes it out with the first release. -->
+<html lang="en" data-mac="soon">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -61,11 +62,12 @@
       <p>Projects from version 1.0 always open. Version 1.0 opens a new project only when it uses nothing newer than 1.0 had.</p>
       <p>Because the photos inside are the originals, they still say where and when they were taken. Send a PDF or an image instead if you don’t want to share that.</p></section>
     <section><h2 id="mac">Mac app</h2><p>There are two bars under the page. The right one is for the whole collage: the sheet size, the layout and the spacing. The left one is for the page you are looking at. Click a button to change what it shows. Drag a panel by its header to keep it out of the way. Click a photo or a text and its button joins the page’s, to crop, swap, edit or remove it. If you know Repeat &amp; Crop, it works the same way.</p>
-      <h3>Install</h3><div class="cmd"><pre>brew tap tombigel/tap
+      <div class="mac-soon"><h3>Install</h3><p>The Mac app isn’t ready to download yet. Until it is, use the web app, or <a href="https://github.com/Craft-and-3D/collage-arranger#build-and-test">build it yourself</a>. It needs macOS 14 or later.</p></div>
+      <div class="mac-out"><h3>Install</h3><div class="cmd"><pre>brew tap tombigel/tap
 brew trust tombigel/tap
 brew install --cask collage-arranger</pre></div>
       <p>Or <a href="https://github.com/Craft-and-3D/collage-arranger/releases/latest">download it</a>, unzip, and move Collage Arranger to Applications. It needs macOS 14 or later.</p>
-      <p>Update with <code>brew upgrade --cask collage-arranger</code>, remove with <code>brew uninstall --cask collage-arranger</code>.</p></section>
+      <p>Update with <code>brew upgrade --cask collage-arranger</code>, remove with <code>brew uninstall --cask collage-arranger</code>.</p></div></section>
     <section><h2 id="web">Web app</h2><p>Everything is in the panel on the left, and the pill under the page zooms and moves between pages.</p><p>The browser keeps your last collage, so closing the tab or reloading loses nothing. It keeps one collage, in one tab at a time, and clearing the site’s data removes it. Save a project for anything you want to keep.</p></section>
     <section><h2 id="keys">Keyboard</h2>
       <div class="scroll"><table><thead><tr><th>What it does</th><th>Mac app</th><th>Web app</th></tr></thead><tbody>
@@ -86,13 +88,19 @@ brew install --cask collage-arranger</pre></div>
       <h3>The print is smaller than the paper</h3><p>Turn off “Fit to page” or “Scale to fit” in the print dialog, and check that its paper size matches.</p>
       <h3>An image export fails</h3><p>Browsers limit how large an image can be. Choose a lower quality, a smaller sheet, or export a PDF.</p>
       <h3>Something else</h3><p><a href="https://github.com/Craft-and-3D/collage-arranger/issues/new">Tell me about it</a>.</p></section>
-    <section><h2 id="privacy">Privacy</h2><p>Collage Arranger has no account, no tracking and no server. Both apps work on your photos on your own device. The web app is built so that it cannot send anything: its security policy blocks every connection.</p>
+    <section><h2 id="privacy">Privacy</h2><p>Collage Arranger is made by Tom Bigelajzen. Questions: <a href="https://github.com/Craft-and-3D/collage-arranger/issues/new">open an issue on GitHub</a>.</p>
+      <ul>
+        <li>Your photos and projects stay on your device. There is no account. The Mac app makes no network connections; the web app uploads nothing.</li>
+        <li>The web app keeps your last collage and settings in your browser’s storage, so a reload brings them back. They aren’t sent anywhere.</li>
+        <li>The web app counts visits with <a href="https://www.goatcounter.com/help/gdpr">GoatCounter</a>, which keeps only totals, not your IP address. No cookies. Nothing from your photos, projects or settings is part of it.</li>
+        <li>The websites are hosted on GitHub Pages, whose servers see your IP address (<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a>).</li>
+      </ul>
       <p>PDF, image and HTML exports leave out the details cameras store in photos, such as place and time. An animated picture goes into an HTML export as it is.</p></section>
   </main>
 </div>
 <footer><div class="wrap">
   <span>Collage Arranger by <a href="https://tombigel.com">Tom Bigelajzen</a> · MIT License</span>
-  <nav aria-label="Footer"><a href="docs.html">Docs</a><a href="https://web.collage.tombigel.com/">Web app</a><a href="https://github.com/Craft-and-3D/collage-arranger/releases/latest">Download for Mac</a><a href="https://github.com/Craft-and-3D/collage-arranger">GitHub</a><a href="https://github.com/Craft-and-3D/collage-arranger/issues/new">Report a bug</a><a href="https://crop.tombigel.com/">Repeat &amp; Crop</a></nav>
+  <nav aria-label="Footer"><a href="docs.html">Docs</a><a href="https://web.collage.tombigel.com/">Web app</a><a class="mac-out" href="https://github.com/Craft-and-3D/collage-arranger/releases/latest">Download for Mac</a><a href="https://github.com/Craft-and-3D/collage-arranger">GitHub</a><a href="https://github.com/Craft-and-3D/collage-arranger/issues/new">Report a bug</a><a href="https://crop.tombigel.com/">Repeat &amp; Crop</a></nav>
 </div></footer>
 <script src="assets/site.js"></script>
 </body>

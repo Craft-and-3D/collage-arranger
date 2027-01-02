@@ -70,8 +70,9 @@ if (( DRY_RUN )); then
   exit 0
 fi
 
-# --- Commit, tag, publish the release.
-git commit -q -m "Release $VERSION" Info.plist
+# --- Commit, tag, publish the release. The website shows its download links from the first one on.
+sed -i '' -e '/^<!-- data-mac=/d' -e 's/ data-mac="soon"//' ../site/index.html ../site/docs.html
+git commit -q -m "Release $VERSION" Info.plist ../site
 git tag -a "v$VERSION" -m "Collage Arranger $VERSION"
 git push -q origin main "v$VERSION"
 BODY="$NOTES

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="en">
+<!-- data-mac="soon" shows "coming soon" in place of the Mac downloads. mac/release.sh takes it out with the first release. -->
+<html lang="en" data-mac="soon">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -26,7 +27,7 @@
     <p class="lede">For prints, posters, gifts and mood boards. Drop in your photos and they fill the page, each close to its own shape. Move the borders, crop and swap, then print at the exact size or export a <strong>PDF</strong>, an <strong>image</strong> or a <strong>web page</strong>. On your Mac or in your browser.</p>
     <div class="get" data-tabs>
       <div class="tabs" role="tablist" aria-label="Ways to use Collage Arranger">
-        <button type="button" role="tab" id="t-mac" aria-controls="mac" aria-selected="true">Install on Mac</button>
+        <button type="button" role="tab" id="t-mac" aria-controls="mac" aria-selected="true"><span class="mac-out">Install on Mac</span><span class="mac-soon">Mac app</span></button>
         <button type="button" role="tab" id="t-web" aria-controls="web" aria-selected="false" tabindex="-1">Web app</button>
       </div>
       <div class="panel" role="tabpanel" id="mac" aria-labelledby="t-mac">
@@ -38,9 +39,14 @@
           <div>
             <h2>The full app for your Mac</h2>
             <p class="req">Free and open source · macOS 14 or later · Apple Silicon and Intel</p>
-            <a class="btn btn-primary" href="https://github.com/Craft-and-3D/collage-arranger/releases/latest">Download for Mac</a>
+            <a class="btn btn-primary mac-out" href="https://github.com/Craft-and-3D/collage-arranger/releases/latest">Download for Mac</a>
+            <p class="mac-soon"><strong>Coming soon.</strong></p>
           </div>
-          <div>
+          <div class="mac-soon">
+            <p>The Mac app isn’t ready to download yet. The web app is, and projects you save there will open in the Mac app too.</p>
+            <a class="btn btn-primary" href="https://web.collage.tombigel.com/" target="collage-arranger-web">Open the web app</a>
+          </div>
+          <div class="mac-out">
             <p class="or">Or install with Homebrew</p>
             <div class="cmd"><pre>brew tap tombigel/tap
 brew trust tombigel/tap
@@ -101,7 +107,7 @@ brew install --cask collage-arranger</pre></div>
 </main>
 <footer><div class="wrap">
   <span>Collage Arranger by <a href="https://tombigel.com">Tom Bigelajzen</a> · MIT License</span>
-  <nav aria-label="Footer"><a href="docs.html">Docs</a><a href="https://web.collage.tombigel.com/">Web app</a><a href="https://github.com/Craft-and-3D/collage-arranger/releases/latest">Download for Mac</a><a href="https://github.com/Craft-and-3D/collage-arranger">GitHub</a><a href="https://github.com/Craft-and-3D/collage-arranger/issues/new">Report a bug</a><a href="https://crop.tombigel.com/">Repeat &amp; Crop</a></nav>
+  <nav aria-label="Footer"><a href="docs.html">Docs</a><a href="https://web.collage.tombigel.com/">Web app</a><a class="mac-out" href="https://github.com/Craft-and-3D/collage-arranger/releases/latest">Download for Mac</a><a href="https://github.com/Craft-and-3D/collage-arranger">GitHub</a><a href="https://github.com/Craft-and-3D/collage-arranger/issues/new">Report a bug</a><a href="https://crop.tombigel.com/">Repeat &amp; Crop</a></nav>
 </div></footer>
 <script src="assets/site.js"></script>
 </body>
