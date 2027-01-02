@@ -11,6 +11,8 @@ struct CollageWindow: View {
     @State private var dropping = false
     @State private var importing = false
     @State private var docStatus = DocumentStatus()
+    /// The window's width: the toolbar says less in a narrow one, so that nothing drops into its overflow menu.
+    @State private var width = 1200.0
 
     private var name: String { fileURL?.deletingPathExtension().lastPathComponent ?? "Collage" }
     private var window: NSWindow? { docStatus.window }
@@ -19,8 +21,13 @@ struct CollageWindow: View {
         // Split into parts so the compiler type-checks each in reasonable time.
         canvas
             .frame(minWidth: 760, minHeight: 560)
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
             .toolbar { toolbar }
-            .background(WindowReader { docStatus.attach($0) })
+            .background(WindowReader { window in
+                docStatus.attach(window)
+                // COLLAGE_WIDTH=760 makes the window that wide, for screenshots.
+                if let w = ProcessInfo.processInfo.environment["COLLAGE_WIDTH"].flatMap(Double.init) { window.setContentSize(NSSize(width: w, height: 600)) }
+            })
             .onDrop(of: [.fileURL, .image], isTargeted: $dropping) { providers in
                 Task { await drop(providers) }
                 return true
@@ -84,21 +91,28 @@ struct CollageWindow: View {
 
     // MARK: Toolbar
 
+    /// Too narrow for every word: Print and Export are icons and the count is a number. Photos and Text keep their names.
+    private var narrow: Bool { width < 980 }
+    /// What the other buttons leave for the project's name.
+    private var nameWidth: Double { min(260, width - (narrow ? 680 : 870)) }
+
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .navigation) { DocumentTitleView(status: docStatus).focusEffectDisabled() }
+        ToolbarItem(placement: .navigation) { DocumentTitleView(status: docStatus, nameWidth: nameWidth).focusEffectDisabled() }
             .withoutGlass()
         ToolbarItem(placement: .navigation) {
             Button { model.showList.toggle() } label: {
+                let n = document.collage.photos.count, texts = document.collage.items.count - n
+                let count = (n == 0 ? "No photos" : n == 1 ? "1 photo" : "\(n) photos") + (texts == 0 ? "" : texts == 1 ? ", 1 text" : ", \(texts) texts")
                 HStack(spacing: 6) {
                     HStack(spacing: -8) {
-                        ForEach(document.collage.photos.prefix(3)) { p in
+                        ForEach(document.collage.photos.prefix(narrow ? 1 : 3)) { p in
                             ArtworkThumb(image: model.thumbs[p.id], height: 16)
                                 .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color(nsColor: .windowBackgroundColor), lineWidth: 1))
                         }
                     }
-                    let n = document.collage.photos.count, texts = document.collage.items.count - n
-                    Text((n == 0 ? "No photos" : n == 1 ? "1 photo" : "\(n) photos") + (texts == 0 ? "" : texts == 1 ? ", 1 text" : ", \(texts) texts"))
+                    Text(narrow && n + texts > 0 ? "\(n + texts)" : count)
                 }
+                .accessibilityElement(children: .ignore).accessibilityLabel(count)
             }
             .buttonStyle(ToolbarTextButtonStyle())
             .toolTip("Photos and texts (⌥⌘L)")
@@ -109,11 +123,11 @@ struct CollageWindow: View {
         }
         .withoutGlass()
         ToolbarItem(placement: .navigation) {
-            icon("Add Photos", "plus", "Add photos (⇧⌘A)") { importing = true }.focusEffectDisabled()
-        }
-        .withoutGlass()
-        ToolbarItem(placement: .navigation) {
-            icon("Add Text", "textformat", "Add text to this page (⇧⌘T)", addText).disabled(model.busy != nil).focusEffectDisabled()
+            HStack(spacing: 0) {
+                named("Photos", "plus", "Add photos (⇧⌘A)") { importing = true }.accessibilityLabel("Add Photos")
+                named("Text", "plus", "Add text to this page (⇧⌘T)", addText).accessibilityLabel("Add Text").disabled(model.busy != nil)
+            }
+            .focusEffectDisabled()
         }
         .withoutGlass()
         FlexibleToolbarSpace()
@@ -122,10 +136,13 @@ struct CollageWindow: View {
                 icon("Undo", "arrow.uturn.backward", "Undo (⌘Z)") { docStatus.undo() }.disabled(!docStatus.canUndo)
                 icon("Redo", "arrow.uturn.forward", "Redo (⇧⌘Z)") { docStatus.redo() }.disabled(!docStatus.canRedo)
                 Rectangle().fill(Color.primary.opacity(0.2)).frame(width: 1, height: 18).padding(.horizontal, 8).accessibilityHidden(true)
-                Button { printCollage() } label: { Label("Print", systemImage: "printer").labelStyle(.titleAndIcon) }
-                    .buttonStyle(ToolbarTextButtonStyle()).toolTip("Print (⌘P)").disabled(!ready)
-                Button { export() } label: { Label("Export", systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon) }
-                    .buttonStyle(ToolbarTextButtonStyle()).toolTip("Export as PDF, images or HTML (⌘E)").disabled(!ready)
+                if narrow {
+                    icon("Print", "printer", "Print (⌘P)", printCollage).disabled(!ready)
+                    icon("Export", "square.and.arrow.up", "Export as PDF, images or HTML (⌘E)", export).disabled(!ready)
+                } else {
+                    named("Print", "printer", "Print (⌘P)", printCollage).disabled(!ready)
+                    named("Export", "square.and.arrow.up", "Export as PDF, images or HTML (⌘E)", export).disabled(!ready)
+                }
             }
             .focusEffectDisabled()
         }
@@ -138,6 +155,11 @@ struct CollageWindow: View {
 
     private func icon(_ name: String, _ symbol: String, _ tip: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { Label(name, systemImage: symbol).labelStyle(.iconOnly) }
+            .buttonStyle(ToolbarTextButtonStyle()).toolTip(tip)
+    }
+
+    private func named(_ name: String, _ symbol: String, _ tip: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Label(name, systemImage: symbol).labelStyle(.titleAndIcon) }
             .buttonStyle(ToolbarTextButtonStyle()).toolTip(tip)
     }
 
