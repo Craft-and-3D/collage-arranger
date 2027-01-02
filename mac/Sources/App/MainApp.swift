@@ -40,7 +40,7 @@ struct MainApp: App {
 /// What the front window can do, for the menus.
 struct WindowActions {
     var hasPhotos, hasSelection, hasText, isCropping, hasMovedBorders, hasCrops, canGoBack, canGoForward: Bool
-    var add, addText, export, print, crop, remove, shuffle, resetBorders, resetCrops: () -> Void
+    var add, addText, export, print, crop, caption, remove, shuffle, resetBorders, resetCrops: () -> Void
     var swap: (Int) -> Void
     var turnPage: (Int) -> Void
     var show: (BarItem) -> Void
@@ -107,6 +107,7 @@ struct AppCommands: Commands {
         CommandMenu("Item") {
             Button(actions?.isCropping == true ? "Finish Cropping" : actions?.hasText == true ? "Edit Text" : "Crop") { actions?.crop() }
                 .keyboardShortcut("c", modifiers: [.command, .option]).disabled(actions?.hasSelection != true)
+            Button("Caption") { actions?.caption() }.keyboardShortcut("k", modifiers: [.command, .shift]).disabled(actions?.hasSelection != true || actions?.hasText == true)
             Button("Swap with Previous") { actions?.swap(-1) }.keyboardShortcut(.leftArrow, modifiers: [.command, .control]).disabled(actions?.hasSelection != true)
             Button("Swap with Next") { actions?.swap(1) }.keyboardShortcut(.rightArrow, modifiers: [.command, .control]).disabled(actions?.hasSelection != true)
             Divider()
@@ -148,6 +149,7 @@ struct ShortcutsView: View {
         ("⌘1 to ⌘4", "Sheet, Layout, Page, Spacing"), ("⌘I", "The selected photo or text"), ("⇧⌘L", "Landscape"), ("⌘R", "Shuffle"),
         ("⌘+ / ⌘−", "Zoom in, zoom out (or pinch)"), ("⌘0", "Zoom to fit"), ("⌥⌘L", "Photos and texts"), ("⌥⌘→ / ⌥⌘←", "Next, previous page"),
         ("⌥⌘] / ⌥⌘[", "Next, previous photo or text"), ("⌥⌘C", "Crop a photo, edit a text (or double-click, or Return)"),
+        ("⇧⌘K", "Write the photo’s caption"),
         ("Arrows, + −", "While cropping: move and zoom"), ("Return, Esc", "While cropping: done, or leave it as it was"),
         ("⌃⌘→ / ⌃⌘←", "Swap with the next or previous"), ("⌥⌘D", "Deselect"), ("⌘⌫", "Remove the photo or text"),
         ("⌘?", "Help"), ("⌘/", "Keyboard shortcuts"),

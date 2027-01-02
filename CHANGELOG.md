@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0 — 2 Jan 2027
+
+- Mac app: clicking a photo or text shows a small toolbar at its edge instead of a panel over it: crop, caption, swap and remove, or edit for a text. The full panel opens from the toolbar, the floating bar or ⌘I, beside the photo. ⇧⌘K writes the photo’s caption.
+
 ## 1.1.0 — 2 Jan 2027
 
 - More layouts: an even grid, columns of whole uncropped photos, and 12 set arrangements such as one large photo with three below.

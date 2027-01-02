@@ -102,15 +102,17 @@ struct BottomBar: View {
                     Color.clear.onChange(of: proxy.size, initial: true) { mover.geometry.canvas = proxy.size; width = proxy.size.width }
                 }
             }
-            // Selecting a photo opens its panel, unless a second click starts cropping it;
-            // the panel closes with the selection.
+            // Selecting a photo shows its small toolbar (`ItemTools`), unless a second click starts
+            // cropping it. Its panel opens only when asked; then it goes along with the selection.
             .task(id: model.selection) {
+                model.toolsReady = false
                 guard model.selection != nil else {
                     if model.open == .photo { setOpen(nil) }
                     return
                 }
-                try? await Task.sleep(for: .milliseconds(300))
-                if !Task.isCancelled, model.cropping == nil { setOpen(.photo) }
+                if model.open != .photo { setOpen(nil) }
+                try? await Task.sleep(for: .milliseconds(250))
+                if !Task.isCancelled { model.toolsReady = true }
             }
             .onChange(of: model.cropping) { _, id in if id != nil { setOpen(nil) } }
             .onAppear { mover.geometry.reserved = barRoom }
@@ -183,14 +185,21 @@ struct BottomBar: View {
 
     /// The room the bar takes, which panels in corners keep clear of.
     private var barRoom: EdgeInsets { EdgeInsets(top: 0, leading: 0, bottom: Self.edgeInset + 36 + 2 * Self.barPadding, trailing: 0) }
+    /// The canvas without the bar.
+    nonisolated static func area(_ canvas: CGSize, margin: CGFloat) -> CGRect {
+        CGRect(x: margin, y: margin, width: max(0, canvas.width - 2 * margin), height: max(0, canvas.height - 66 - 2 * margin))
+    }
 
-    /// The open panel and its pointer, above the open button. A panel that was moved sits
-    /// where it was put, without the pointer.
+    /// The open panel and its pointer, above the open button. The selected item's panel opens beside
+    /// the item instead. A panel that was moved sits where it was put, without the pointer.
     private func panel(_ item: BarItem, button: CGRect, in size: CGSize) -> some View {
         let spot = mover.spot(for: item.rawValue, in: positions)
         let moved = PanelGeometry(canvas: size, reserved: barRoom)
         let reach = Self.barPadding + Self.caretGap, caret = Self.caret, m = Self.margin
         let caretFrame = CGRect(x: button.midX - caret.width / 2, y: button.minY - reach - caret.height, width: caret.width, height: caret.height)
+
+        let chosen = item == .photo && model.itemFrame?.id == model.selection ? model.itemFrame?.frame : nil
+        let page = model.pageFrame, room = Self.area(size, margin: m)
 
         return ZStack(alignment: .topLeading) {
             // Pins the alignment line to the canvas corner, so the guides below are canvas
@@ -199,13 +208,15 @@ struct BottomBar: View {
             panelBody(item, limit: size.height - barRoom.bottom - caret.height - Self.caretGap - 44)
                 .alignmentGuide(.leading) { d in
                     if let spot { return -moved.origin(spot, size: CGSize(width: d.width, height: d.height)).x }
+                    if let chosen { return -Beside.panel(CGSize(width: d.width, height: d.height), item: chosen, page: page, area: room).x }
                     return -max(m, min(button.midX - d.width / 2, size.width - d.width - m))
                 }
                 .alignmentGuide(.top) { d in
                     if let spot { return -moved.origin(spot, size: CGSize(width: d.width, height: d.height)).y }
+                    if let chosen { return -Beside.panel(CGSize(width: d.width, height: d.height), item: chosen, page: page, area: room).y }
                     return -(caretFrame.minY + 1 - d.height)
                 }
-            if spot == nil {
+            if spot == nil, chosen == nil {
                 PanelCaret(edge: .bottom)
                     .frame(width: caretFrame.width, height: caretFrame.height)
                     .alignmentGuide(.leading) { _ in -caretFrame.minX }
@@ -669,8 +680,7 @@ private struct WordsField: View {
         }
         .onDisappear { model.endTyping(saveTo: $document) }
         .onChange(of: model.editText, initial: true) { old, now in
-            // Only a text asks for the cursor.
-            if tall, now > 0, model.wantsCursor {
+            if model.selection == id, now > 0, model.wantsCursor {
                 model.wantsCursor = false
                 DispatchQueue.main.async { text.view.window?.makeFirstResponder(text.view); text.view.selectAll(nil) }
             }

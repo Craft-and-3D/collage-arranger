@@ -70,6 +70,7 @@ struct PageView: View {
         return ZStack(alignment: .topLeading) {
             Rectangle().fill(Color(cgColor: Renderer.color(c.settings.color)))
                 .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(WindowModel.canvas)) } action: { model.pageFrame = $0 }
                 .onTapGesture { clear() }
             ForEach(placed) { tile($0, k, placed: placed) }
             if model.cropping == nil { ForEach(plan.edges) { edge in divider(edge, k) } }
@@ -80,6 +81,7 @@ struct PageView: View {
             }
         }
         .coordinateSpace(.named("page"))
+        .onChange(of: dragged?.id) { _, id in model.dragging = id != nil }
     }
 
     // MARK: Photos and texts
@@ -104,6 +106,11 @@ struct PageView: View {
         .overlay {
             if target { Rectangle().fill(.orange.opacity(0.22)).overlay { Rectangle().strokeBorder(.orange, lineWidth: 4) } }
             else if model.selection == p.id, !cropping { Rectangle().strokeBorder(Color.accentColor, lineWidth: 2.5) }
+        }
+        .background {
+            if model.selection == p.id {
+                Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .named(WindowModel.canvas)) } action: { model.itemFrame = (p.id, $0) }
+            }
         }
         .contentShape(Rectangle())
         .opacity(model.cropping != nil && !cropping ? 0.35 : dragged?.id == p.id ? 0.45 : 1)
@@ -147,6 +154,13 @@ struct PageView: View {
         .accessibilityAddTraits(model.selection == p.id ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { model.selection = p.id }
         .accessibilityAction(named: p.item.photo == nil ? "Edit Text" : "Crop") { open(p.item) }
+        .accessibilityActions {
+            if p.item.photo != nil {
+                Button("Caption") { model.endCrop(saveTo: $document); model.editText(p.id) }
+                Button("More About This Photo") { model.endCrop(saveTo: $document); model.selection = p.id; model.open = .photo }
+            }
+            Button("Remove from Collage") { model.cropping = nil; document.collage.items.removeAll { $0.id == p.id } }
+        }
         .offset(x: b.x * k, y: b.y * k)
         .zIndex(cropping ? 3 : 0)
     }
@@ -203,6 +217,7 @@ struct PageView: View {
         guard press.modifiers.isDisjoint(with: [.command, .control, .option]) else { return .ignored }
         guard model.cropping == p.id else {
             if press.key == .return { open(p.item); return .handled }
+            if press.key == .escape, model.selection != nil { model.selection = nil; return .handled }
             return .ignored
         }
         let b = p.box, r = p.item.ratio

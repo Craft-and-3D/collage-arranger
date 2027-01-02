@@ -408,5 +408,23 @@ if CommandLine.arguments.count > 2 {
     }
 }
 
+// The selected item's toolbar and panel, in a 1200 × 740 canvas with an A4 page in the middle.
+do {
+    let area = CGRect(x: 8, y: 8, width: 1184, height: 658), page = CGRect(x: 390, y: 36, width: 420, height: 594), bar = CGSize(width: 190, height: 36), panel = CGSize(width: 320, height: 400)
+    func item(_ x: Double, _ y: Double, _ w: Double, _ h: Double) -> CGRect { CGRect(x: x, y: y, width: w, height: h) }
+    func tools(_ r: CGRect) -> CGRect? { Beside.tools(bar, item: r, page: page, area: area).map { CGRect(origin: $0, size: bar) } }
+    func beside(_ r: CGRect) -> CGRect { CGRect(origin: Beside.panel(panel, item: r, page: page, area: area), size: panel) }
+    let low = item(400, 470, 195, 150), top = item(605, 46, 195, 100), middle = item(400, 250, 195, 100), tiny = item(402, 300, 12, 9)
+    for r in [low, top, middle, tiny] {
+        check(tools(r).map { area.contains($0) && !$0.insetBy(dx: -7, dy: -7).intersects(r) } == true, "the toolbar is off the item and its borders: \(r) \(String(describing: tools(r)))")
+        check(area.contains(beside(r)) && !beside(r).intersects(r), "the panel is off the item: \(r) \(beside(r))")
+    }
+    check(tools(middle)!.maxY == 242 && tools(top)!.minY == 154, "the toolbar goes above, or below at the top")
+    check(beside(low).maxX == 392 && beside(top).minX == 808, "the panel goes to the side that is off the page")
+    check(tools(item(-400, -300, 2000, 1500)).map(area.contains) == true, "zoomed in, the toolbar is inside")
+    check(tools(item(400, -300, 200, 200)) == nil, "no toolbar for an item that is scrolled away")
+    check(!beside(item(150, 46, 200, 574)).intersects(item(150, 46, 200, 574)), "the panel by a tall photo")
+}
+
 print("\(passed) passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)
